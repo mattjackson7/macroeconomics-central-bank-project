@@ -1,0 +1,1 @@
+#QE/QT rule
