@@ -1,4 +1,4 @@
-date,fedfunds,infl,infl_gap,unrate,u_star,u_gap,rstar,zlb,sho,sho_zlb,sho_minus_actual,sho_unconstrained,sho_unconstrained_zlb,sho_unconstrained_minus_actual
+date,fedfunds,infl,infl_gap,unrate,u_star,u_gap,rstar,zlb,sho_shadow,sho,sho_minus_actual,sho_unconstrained_shadow,sho_unconstrained,sho_unconstrained_minus_actual
 1960-01-01,3.9333333333333336,2.1094436018200824,0.10944360182008239,5.133333333333333,5.456452369689941,-0.32311903635660855,,False,,,,,,
 1960-04-01,3.6966666666666668,1.9493022609523791,-0.05069773904762087,5.233333333333333,5.463051,-0.2297176666666667,,False,,,,,,
 1960-07-01,2.936666666666667,1.6721550687200493,-0.32784493127995074,5.533333333333334,5.469829559326172,0.06350377400716223,,False,,,,,,

@@ -97,14 +97,15 @@ def build(df, rule_fns):
     """Table of the actual rate, each rule's rate, and the gaps between them.
 
     Takes: clean quarterly DataFrame, dict from rules().
-    Returns: DataFrame with the inputs, fedfunds, and for each rule <name>, <name>_zlb
-             (floored at the zero lower bound) and <name>_minus_actual.
+    Returns: DataFrame with the inputs, fedfunds, and for each rule <name> (floored at the
+             zero lower bound), <name>_shadow (unfloored; below zero it is the stimulus the
+             balance sheet has to supply) and <name>_minus_actual.
     """
     out = df[["fedfunds", "infl", "infl_gap", "unrate", "u_star", "u_gap", "rstar", "zlb"]].copy()
     for name, fn in rule_fns.items():
-        out[name] = fn(df)
-        out[f"{name}_zlb"] = out[name].clip(lower=ZLB_FLOOR)
-        out[f"{name}_minus_actual"] = out[f"{name}_zlb"] - out["fedfunds"]
+        out[f"{name}_shadow"] = fn(df)
+        out[name] = out[f"{name}_shadow"].clip(lower=ZLB_FLOOR)
+        out[f"{name}_minus_actual"] = out[name] - out["fedfunds"]
     return out
 
 
@@ -123,7 +124,7 @@ if __name__ == "__main__":
     for name, p in [("sho", params), ("sho_unconstrained", params_unc)]:
         print(f"{name}: omega={p['omega']} r={p['r']:.3f} lam={p['lam']:.3f} phi_pi={p['phi_pi']:.2f}"
               f" phi_n={p['phi_n']:.2f} ZLB risk={p['p_zlb']:.1%}")
-    print(cmp[["fedfunds", "sho_zlb", "sho_unconstrained_zlb"]].tail(4).round(2).to_string())
+    print(cmp[["fedfunds", "sho", "sho_shadow", "sho_unconstrained"]].tail(4).round(2).to_string())
 
     e = estimate_all(df)
     r_star = float(df["rstar"].dropna().iloc[-1])
@@ -139,5 +140,5 @@ if __name__ == "__main__":
         vc = build(v, fns)
         vc.to_csv(f"data/output/comparison_vintage_{episode}.csv")
         last = vc.index[-1]
-        print(f"{episode}: {last.date()} real-time SHO {vc.loc[last, 'sho_zlb']:.2f}"
-              f" vs revised {cmp.loc[last, 'sho_zlb']:.2f}, actual {vc.loc[last, 'fedfunds']:.2f}")
+        print(f"{episode}: {last.date()} real-time SHO {vc.loc[last, "sho"]:.2f}"
+              f" vs revised {cmp.loc[last, "sho"]:.2f}, actual {vc.loc[last, 'fedfunds']:.2f}")

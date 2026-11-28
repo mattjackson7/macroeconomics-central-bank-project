@@ -125,7 +125,7 @@ def rate_stats(lam, h, g, Sigma, r_star, rho=0.0, pi_star=2.0):
     sd_i = float(np.sqrt(c @ V @ c))
     return {"sd_x": float(np.sqrt(V[0, 0])), "sd_n": float(np.sqrt(V[1, 1])),
             "mean_i": mean_i, "sd_i": sd_i, "p_zlb": float(norm.cdf(-mean_i / sd_i))}
-
+MATT HIM HERE 
 
 def simulate(s0, lam, h, g, periods, rho=0.0, r_star=None, pi_star=2.0):
     """Path of the gaps and policy rate after an initial shock under the SHO rule.
