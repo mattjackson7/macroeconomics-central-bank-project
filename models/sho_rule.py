@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy.linalg import solve_discrete_lyapunov
 from scipy.optimize import minimize_scalar
+from scipy.stats import norm
 
 
 def lam_max(rho=0.0):
@@ -36,21 +37,25 @@ def _closed_loop(lam, h, g, rho=0.0):
     return A, K
 
 
-def loss(lam, h, g, omega, r, beta_d, s0=(1.0, 0.0), rho=0.0):
+def loss(lam, h, g, omega, r, beta_d, s0=(1.0, 0.0), rho=0.0, Sigma=None):
     """Discounted dual-mandate loss J = sum beta_d^t (x^2 + omega*n^2 + r*z^2), solved exactly.
 
     Takes: lam, h, g, omega (unemployment weight), r (rate-move aversion),
-           beta_d (discount factor), s0 (initial gaps (x0, n0)), rho.
+           beta_d (discount factor), s0 (initial gaps (x0, n0)), rho,
+           Sigma (2x2 shock covariance; if given, it replaces s0 and the loss is averaged
+           over the shock mix, J = trace(P Sigma)).
     Returns: J as a float.
     """
     A, K = _closed_loop(lam, h, g, rho)
     Q = np.diag([1.0, omega]) + r * K.T @ K
     P = solve_discrete_lyapunov(np.sqrt(beta_d) * A.T, Q)
+    if Sigma is not None:
+        return float(np.trace(P @ np.asarray(Sigma, dtype=float)))
     s0 = np.asarray(s0, dtype=float)
     return float(s0 @ P @ s0)
 
 
-def optimal_lambda(h, g, omega, r, beta_d, s0=(1.0, 0.0), rho=0.0, bounds=None):
+def optimal_lambda(h, g, omega, r, beta_d, s0=(1.0, 0.0), rho=0.0, Sigma=None, bounds=None):
     """Decay factor that minimizes the loss.
 
     Takes: same parameters as loss(), plus bounds on lam (default [0, (1+rho)/2 - 0.001]).
@@ -59,7 +64,7 @@ def optimal_lambda(h, g, omega, r, beta_d, s0=(1.0, 0.0), rho=0.0, bounds=None):
     if bounds is None:
         bounds = (0.0, lam_max(rho) - 0.001)
     res = minimize_scalar(loss, bounds=bounds, method="bounded",
-                          args=(h, g, omega, r, beta_d, s0, rho))
+                          args=(h, g, omega, r, beta_d, s0, rho, Sigma))
     lam = float(res.x)
     phi_pi, phi_n = gains(lam, h, g, rho)
     at_boundary = bool(min(abs(lam - bounds[0]), abs(lam - bounds[1])) < 1e-3)
@@ -102,6 +107,24 @@ def implied_lambda(phi_pi_hat, phi_n_hat, h, g, rho=0.0):
 
     return {"lam_ratio": lam_ratio, "lam_ratio_low": lam_ratio_low, "lam_pi": lam_pi,
             "lam_n": lam_n, "rho_hat": float(rho_hat)}
+
+
+def rate_stats(lam, h, g, Sigma, r_star, rho=0.0, pi_star=2.0):
+    """Long-run behaviour of the gaps and the policy rate when shocks Sigma hit every quarter.
+
+    Takes: lam, h, g, Sigma (2x2 shock covariance), r_star (neutral real rate), rho, pi_star.
+    Returns: dict with sd_x, sd_n (typical inflation and unemployment gaps), mean_i, sd_i
+             (nominal rate), and p_zlb, the share of quarters the rule asks for a rate below
+             zero (normal approximation).
+    """
+    phi_pi, phi_n = gains(lam, h, g, rho)
+    A, _ = _closed_loop(lam, h, g, rho)
+    V = solve_discrete_lyapunov(A, np.asarray(Sigma, dtype=float))
+    c = np.array([1 + phi_pi, -phi_n])    # i - mean = x + z
+    mean_i = r_star + pi_star
+    sd_i = float(np.sqrt(c @ V @ c))
+    return {"sd_x": float(np.sqrt(V[0, 0])), "sd_n": float(np.sqrt(V[1, 1])),
+            "mean_i": mean_i, "sd_i": sd_i, "p_zlb": float(norm.cdf(-mean_i / sd_i))}
 
 
 def simulate(s0, lam, h, g, periods, rho=0.0, r_star=None, pi_star=2.0):
