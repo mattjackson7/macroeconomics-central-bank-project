@@ -1,0 +1,27 @@
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:               fedfunds   R-squared:                       0.953
+Model:                            OLS   Adj. R-squared:                  0.952
+Method:                 Least Squares   F-statistic:                     1770.
+Date:                Sat, 28 Nov 2026   Prob (F-statistic):          1.48e-173
+Time:                        14:04:03   Log-Likelihood:                -310.07
+No. Observations:                 266   AIC:                             628.1
+Df Residuals:                     262   BIC:                             642.5
+Df Model:                           3                                         
+Covariance Type:            nonrobust                                         
+=================================================================================
+                    coef    std err          t      P>|t|      [0.025      0.975]
+---------------------------------------------------------------------------------
+const             0.3059      0.086      3.561      0.000       0.137       0.475
+lagged_rate       0.9047      0.020     44.648      0.000       0.865       0.945
+inflation_gap     0.1505      0.035      4.285      0.000       0.081       0.220
+output_gap        0.1429      0.022      6.594      0.000       0.100       0.186
+==============================================================================
+Omnibus:                      100.822   Durbin-Watson:                   1.590
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):             2036.854
+Skew:                           0.963   Prob(JB):                         0.00
+Kurtosis:                      16.419   Cond. No.                         11.7
+==============================================================================
+
+Notes:
+[1] Standard Errors assume that the covariance matrix of the errors is correctly specified.
