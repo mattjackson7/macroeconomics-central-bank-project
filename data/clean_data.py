@@ -26,6 +26,7 @@ RAW = {
     "m2": "M2SL",
     "debt_public": "FYGFDPUN",
     "net_interest": "A091RC1Q027SBEA",
+    "interest_outlays": "FYOINT",
     "ten_year": "DGS10",
     "dollar": "DTWEXBGS",
     "vix": "VIXCLS",
@@ -83,8 +84,12 @@ def build(episode=None):
     # r* is published with a lag; carry the latest estimate forward at most two quarters
     df["rstar"] = df["rstar"].ffill(limit=2)
 
+    # Budget interest is a fiscal-year total dated at the year end (Sep 30); spread it over the
+    # four quarters of that fiscal year
+    df["interest_outlays"] = df["interest_outlays"].bfill(limit=3)
+
     # Millions to billions of dollars
-    for col in ["fed_assets", "reserves", "swap_lines", "debt_public"]:
+    for col in ["fed_assets", "reserves", "swap_lines", "debt_public", "interest_outlays"]:
         df[col] = df[col] / 1000
 
     p = df["core_pce"]
@@ -98,7 +103,8 @@ def build(episode=None):
     df["real_rate_gap"] = df["real_rate"] - df["rstar"]
     df["real_rate_mich"] = df["fedfunds"] - df["infl_exp"] # Michigan expectations (robustness only)
     df["debt_gdp"] = 100 * df["debt_public"] / df["gdp_nominal"]
-    df["interest_gdp"] = 100 * df["net_interest"] / df["gdp_nominal"]
+    df["interest_gdp"] = 100 * df["interest_outlays"] / df["gdp_nominal"]  # budget net interest
+    df["interest_nipa_gdp"] = 100 * df["net_interest"] / df["gdp_nominal"]  # NIPA, includes non-debt interest
     df["fed_assets_gdp"] = 100 * df["fed_assets"] / df["gdp_nominal"]
     df["zlb"] = df["fedfunds"] < ZLB
 

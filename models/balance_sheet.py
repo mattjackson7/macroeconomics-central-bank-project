@@ -13,6 +13,7 @@ import statsmodels.formula.api as smf
 QE_CAP = 3.0    # max purchases, % of GDP per quarter (~ QE1's average pace); stops a one-quarter
                 # spike in the shadow rate (2020 Q2) from buying a stock that takes years to unwind
 QT_CAP = 1.0    # max balance sheet runoff, % of GDP per quarter (~ the Fed's 2022 caps)
+AMPLE_FROM = "2019-01-01"   # Fed adopts the ample-reserves framework (Jan 2019 FOMC statement)
 
 
 def estimate_k(df, pass_through_sample=("1985", "2008")):
@@ -35,27 +36,57 @@ def estimate_k(df, pass_through_sample=("1985", "2008")):
             "k": pt.params["dff"] / -qe.params["dA"]}
 
 
-def base_assets(df, years=("2003", "2007")):
-    """Takes: clean quarterly DataFrame, pre-QE window. Returns: average Fed assets, % of GDP."""
-    return float(df.loc[years[0]:years[1], "fed_assets_gdp"].mean())
+def base_assets(df, scarce_years=("2003", "2007"), ample_from=AMPLE_FROM):
+    """Balance sheet the Fed needs with no QE, % of GDP, quarter by quarter.
+
+    Takes: clean quarterly DataFrame, pre-QE window, start of the ample-reserves framework.
+    Returns: Series. Before ample_from: the 2003-07 average (scarce reserves). From ample_from:
+             the 2019 low, where runoff had to stop once reserves ran short (Sept 2019 repo stress).
+    """
+    base = pd.Series(df.loc[scarce_years[0]:scarce_years[1], "fed_assets_gdp"].mean(), index=df.index)
+    base[df.index >= ample_from] = df.loc[ample_from[:4], "fed_assets_gdp"].min()
+    return base
 
 
 def qe_path(shadow, k, base, qe_cap=QE_CAP, qt_cap=QT_CAP):
     """Policy rate and balance sheet that deliver a shadow-rate path.
 
-    Takes: Series of shadow rates (percent), k (% of GDP per point), base (% of GDP),
-           qe_cap and qt_cap (max purchases and runoff, % of GDP per quarter).
+    Takes: Series of shadow rates (percent), k (% of GDP per point), base (Series from
+           base_assets(), % of GDP), qe_cap and qt_cap (max purchases and runoff, % of GDP per
+           quarter; they apply to the QE stock, not to changes in the base).
     Returns: DataFrame with rate (policy rate), assets_gdp, qe_gdp (assets above base), and
              stance (rate - qe_gdp/k; equals the shadow rate except while purchases are capped).
     """
-    rows, A = [], base
+    rows, Q = [], 0.0
     for t, s in shadow.items():
-        target = base + k * max(0.0, -s)
-        A = min(target, A + qe_cap) if target >= A else max(target, A - qt_cap)
-        rate = max(0.0, s + (A - base) / k)
-        rows.append({"date": t, "rate": rate, "assets_gdp": A, "qe_gdp": A - base,
-                     "stance": rate - (A - base) / k})
+        target = k * max(0.0, -s)
+        Q = min(target, Q + qe_cap) if target >= Q else max(target, Q - qt_cap)
+        rate = max(0.0, s + Q / k)
+        rows.append({"date": t, "rate": rate, "assets_gdp": base[t] + Q, "qe_gdp": Q,
+                     "stance": rate - Q / k})
     return pd.DataFrame(rows).set_index("date")
+
+
+def k_sensitivity(shadow, base, est, ks=(5.0, 7.5, 12.5, 15.0)):
+    """How the QE/QT path changes with k.
+
+    Takes: shadow-rate Series, base Series, estimate_k() dict, extra k values to try.
+    Returns: DataFrame with one row per k: peak QE stock, average QE 2009-14 and 2020-21
+             (% of GDP), largest rate offset (policy rate above the floored shadow rate), and the
+             largest stance shortfall while purchases are capped.
+    """
+    pt, qe, se = est["pass_through"], est["qe_effect"], est["qe_effect_se"]
+    cases = [("estimate", est["k"]), ("QE effect +1 se (stronger QE)", pt / -(qe - se)),
+             ("QE effect -1 se (weaker QE)", pt / -(qe + se))] + [(f"k = {k}", k) for k in ks]
+    rows = []
+    for label, k in cases:
+        p = qe_path(shadow, k, base)
+        rows.append({"case": label, "k": k, "peak_qe_gdp": p["qe_gdp"].max(),
+                     "avg_qe_2009_14": p.loc["2009":"2014", "qe_gdp"].mean(),
+                     "avg_qe_2020_21": p.loc["2020":"2021", "qe_gdp"].mean(),
+                     "max_rate_offset": (p["rate"] - shadow.clip(lower=0)).max(),
+                     "max_stance_shortfall": (p["stance"] - shadow).max()})
+    return pd.DataFrame(rows)
 
 
 if __name__ == "__main__":
@@ -63,11 +94,13 @@ if __name__ == "__main__":
     cmp = pd.read_csv("data/output/comparison.csv", index_col=0, parse_dates=True)
     est = estimate_k(df)
     base = base_assets(df)
-    path = qe_path(cmp["sho_shadow"].dropna(), est["k"], base)
+    shadow = cmp["sho_shadow"].dropna()
+    path = qe_path(shadow, est["k"], base)
 
     out = pd.DataFrame({
         "fedfunds": df["fedfunds"],
         "fed_assets_gdp": df["fed_assets_gdp"],
+        "base_assets_gdp": base,
         "sho_shadow": cmp["sho_shadow"],
         "sho_rate": path["rate"],
         "sho_assets_gdp": path["assets_gdp"],
@@ -77,7 +110,10 @@ if __name__ == "__main__":
     })
     out.index.name = "date"
     out.to_csv("data/output/balance_sheet.csv")
+    sens = k_sensitivity(shadow, base, est)
+    sens.to_csv("data/output/qe_k_sensitivity.csv", index=False)
 
     print(f"pass-through {est['pass_through']:.3f} (se {est['pass_through_se']:.3f}), "
           f"QE effect {est['qe_effect']:.3f} (se {est['qe_effect_se']:.3f}) -> k = {est['k']:.1f}% of GDP"
-          f" per point; base = {base:.1f}% of GDP")
+          f" per point; base = {base.iloc[0]:.1f}% of GDP, {base.iloc[-1]:.1f}% from {AMPLE_FROM}")
+    print(sens.round(2).to_string(index=False))
