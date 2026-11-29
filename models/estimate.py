@@ -5,12 +5,21 @@
 #  beta:  IS curve                         y_gap_{t+1} = c + rho*y_gap_t - beta*r_gap_t
 #  g = beta/theta maps the IS curve into unemployment-gap units, since n = -y_gap/theta.
 #  Sigma: covariance of the regression residuals, i.e. the shocks to (x, n) each quarter.
+#  alpha: inflation persistence once expectations are anchored (from 1985), holding h at its
+#         structural value: x_{t+1} = alpha*x_t - h*u_gap_t. Before 1985 alpha = 1.
 
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 
 COVID = ("2020-01-01", "2021-12-31")
+# Default window for the structural slopes: before the dual mandate (Federal Reserve Reform Act,
+# Nov 1977) the Fed did not systematically offset shocks (Clarida, Gali and Gertler 2000), so the
+# data still show how the economy responds. Later samples understate h and g because policy hides
+# the relationship (McLeay and Tenreyro 2019), including at the zero lower bound, where the Fed
+# still moved markets through guidance and the balance sheet.
+STRUCTURAL_SAMPLE = ("1960", "1977")
+ANCHORED_FROM = "1985-01-01"    # inflation expectations anchored after the Volcker disinflation
 
 
 def load(path="data/clean/quarterly.csv"):
@@ -88,18 +97,36 @@ def shock_cov(h_fit, theta_fit, beta_fit):
     return np.cov(e.values.T)
 
 
-def estimate_all(df, start="1960", end=None, rstar="time_varying"):
-    """All slopes on one sample.
+def estimate_alpha(df, h, start=ANCHORED_FROM, end=None, exclude_covid=True):
+    """Inflation persistence with anchored expectations, given the structural Phillips slope.
+
+    Takes: df from load(), h, sample window, whether to drop 2020-21.
+    Returns: dict with alpha, se, nobs.
+    """
+    s = _sample(df, start, end, exclude_covid).copy()
+    s["x_next_plus_hn"] = s["infl_gap"].shift(-1) + h * s["u_gap"]
+    m = _ols("x_next_plus_hn ~ infl_gap - 1", s)
+    return {"alpha": m.params["infl_gap"], "se": m.bse["infl_gap"], "nobs": int(m.nobs)}
+
+
+def alpha_path(index, alpha, anchored_from=ANCHORED_FROM):
+    """Takes: a DatetimeIndex, anchored alpha. Returns: Series, 1 before anchored_from, alpha after."""
+    return pd.Series(np.where(index >= anchored_from, alpha, 1.0), index=index)
+
+
+def estimate_all(df, start=STRUCTURAL_SAMPLE[0], end=STRUCTURAL_SAMPLE[1], rstar="time_varying"):
+    """All slopes on one sample, plus anchored inflation persistence.
 
     Takes: df from load(), sample window, r* treatment.
-    Returns: dict with h, theta, beta, g (= beta/theta), rho, Sigma (shock covariance).
+    Returns: dict with h, theta, beta, g (= beta/theta), rho, alpha (from ANCHORED_FROM on),
+             Sigma (shock covariance).
     """
     h = estimate_h(df, start, end)
     theta = estimate_theta(df, start, end)
     beta = estimate_beta(df, start, end, rstar=rstar)
     return {"h": h["h"], "theta": theta["theta"], "beta": beta["beta"],
             "g": beta["beta"] / theta["theta"], "rho": beta["rho"],
-            "Sigma": shock_cov(h, theta, beta)}
+            "alpha": estimate_alpha(df, h["h"])["alpha"], "Sigma": shock_cov(h, theta, beta)}
 
 
 if __name__ == "__main__":

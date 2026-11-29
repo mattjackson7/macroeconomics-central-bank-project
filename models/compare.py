@@ -16,7 +16,7 @@ import json
 import os
 import numpy as np
 import pandas as pd
-from estimate import load, estimate_all
+from estimate import STRUCTURAL_SAMPLE, load, estimate_all
 from scipy.optimize import minimize_scalar
 from sho_rule import optimal_lambda, rate_stats
 
@@ -25,24 +25,29 @@ OMEGA = 1.0     # weight on the unemployment gap: equal to inflation, as in the 
 R = None        # aversion to large real-rate moves; None = the r that minimizes ZLB risk for
                 # this omega (r ~ 0.56 + 0.09*omega; the resulting rule is the same for any omega)
 BETA_D = 0.99   # quarterly discount factor
+DESIGN_ALPHA = 1.0  # inflation persistence the rule is designed for: 1 = no help from anchored
+                    # expectations, which a rule has to earn rather than assume
 ZLB_FLOOR = 0.0
 
 
-def sho_params(df, omega=OMEGA, r=R, beta_d=BETA_D, start="1960", end=None):
+def sho_params(df, omega=OMEGA, r=R, beta_d=BETA_D, start=STRUCTURAL_SAMPLE[0],
+               end=STRUCTURAL_SAMPLE[1], design_alpha=DESIGN_ALPHA):
     """Estimate the economy and choose the SHO rule once, for the whole comparison.
 
     Takes: df from estimate.load(), preference parameters (r=None picks the r that minimizes
-           ZLB risk), estimation window.
-    Returns: dict with h, theta, beta, g, rho, Sigma (as nested list), omega, r, beta_d, r_star,
-             lam, phi_pi, phi_n, at_boundary, and the rate_stats() outcomes (sd_x, sd_n, sd_i, p_zlb).
+           ZLB risk), estimation window, inflation persistence to design the rule for.
+    Returns: dict with h, theta, beta, g, rho, alpha (the economy's, from 1985), design_alpha,
+             Sigma (as nested list), omega, r, beta_d, r_star, lam, phi_pi, phi_n, at_boundary,
+             and the rate_stats() outcomes at design_alpha (sd_x, sd_n, sd_i, p_zlb).
     """
     e = estimate_all(df, start, end)
+    design = dict(e, alpha=design_alpha)
     r_star = float(df["rstar"].dropna().iloc[-1])
     if r is None:
-        r = float(zlb_min_r(e, r_star, [omega])["r"].iloc[0])
+        r = float(zlb_min_r(design, r_star, [omega])["r"].iloc[0])
     p = {k: float(v) for k, v in e.items() if k != "Sigma"}
     p.update(Sigma=e["Sigma"].tolist(), estimation_sample=f"{start}-{end or 'now'}", beta_d=beta_d,
-             **zlb_point(e, omega, r, r_star, beta_d))
+             design_alpha=design_alpha, **zlb_point(design, omega, r, r_star, beta_d))
     return p
 
 
@@ -68,8 +73,9 @@ def rules(params, params_unconstrained):
 
 def zlb_point(e, omega, r, r_star, beta_d=BETA_D):
     """Takes: estimate_all() dict, omega, r, neutral rate. Returns: dict of SHO rule and rate_stats."""
-    opt = optimal_lambda(e["h"], e["g"], omega, r, beta_d, rho=e["rho"], Sigma=e["Sigma"])
-    st = rate_stats(opt["lam"], e["h"], e["g"], e["Sigma"], r_star, rho=e["rho"])
+    opt = optimal_lambda(e["h"], e["g"], omega, r, beta_d, rho=e["rho"], Sigma=e["Sigma"],
+                         alpha=e["alpha"])
+    st = rate_stats(opt["lam"], e["h"], e["g"], e["Sigma"], r_star, rho=e["rho"], alpha=e["alpha"])
     return {"omega": omega, "r": r, "r_star": r_star, "lam": opt["lam"], "phi_pi": opt["phi_pi"],
             "phi_n": opt["phi_n"], "at_boundary": opt["at_boundary"], **st}
 
@@ -114,6 +120,7 @@ if __name__ == "__main__":
     df = load()
     params = sho_params(df)
     params_unc = sho_params(df, r=0.0)
+    e = dict(estimate_all(df), alpha=DESIGN_ALPHA)
     fns = rules(params, params_unc)
 
     with open("data/output/sho_params.json", "w") as f:
@@ -126,7 +133,6 @@ if __name__ == "__main__":
               f" phi_n={p['phi_n']:.2f} ZLB risk={p['p_zlb']:.1%}")
     print(cmp[["fedfunds", "sho", "sho_shadow", "sho_unconstrained"]].tail(4).round(2).to_string())
 
-    e = estimate_all(df)
     r_star = float(df["rstar"].dropna().iloc[-1])
     omegas = [0.0, 0.25, 0.5, 1.0, 2.0, 5.0]
     grid = zlb_grid(e, r_star, omegas, [0.0, 0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0])

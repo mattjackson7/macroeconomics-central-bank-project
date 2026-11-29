@@ -7,11 +7,20 @@
 #      remain, i is set higher to offset their stimulus
 #Run from the repo root after compare.py: python models/balance_sheet.py
 
+from pathlib import Path
 import pandas as pd
 import statsmodels.formula.api as smf
 
-QE_CAP = 3.0    # max purchases, % of GDP per quarter (~ QE1's average pace); stops a one-quarter
-                # spike in the shadow rate (2020 Q2) from buying a stock that takes years to unwind
+
+def max_qe_pace(df):
+    """Takes: clean quarterly DataFrame. Returns: the Fed's fastest quarterly rise in assets, % of GDP."""
+    return float(df["fed_assets_gdp"].diff().max())
+
+
+# Max purchases, % of GDP per quarter: the fastest pace the Fed has actually achieved (2020 Q2),
+# so the rule never buys faster than the real Fed did
+QE_CAP = max_qe_pace(pd.read_csv(Path(__file__).resolve().parents[1] / "data/clean/quarterly.csv",
+                                 index_col=0, parse_dates=True))
 QT_CAP = 1.0    # max balance sheet runoff, % of GDP per quarter (~ the Fed's 2022 caps)
 AMPLE_FROM = "2019-01-01"   # Fed adopts the ample-reserves framework (Jan 2019 FOMC statement)
 
@@ -59,12 +68,21 @@ def qe_path(shadow, k, base, qe_cap=QE_CAP, qt_cap=QT_CAP):
     """
     rows, Q = [], 0.0
     for t, s in shadow.items():
-        target = k * max(0.0, -s)
-        Q = min(target, Q + qe_cap) if target >= Q else max(target, Q - qt_cap)
-        rate = max(0.0, s + Q / k)
+        rate, Q = qe_step(s, Q, k, qe_cap, qt_cap)
         rows.append({"date": t, "rate": rate, "assets_gdp": base[t] + Q, "qe_gdp": Q,
                      "stance": rate - Q / k})
     return pd.DataFrame(rows).set_index("date")
+
+
+def qe_step(shadow, Q, k, qe_cap=QE_CAP, qt_cap=QT_CAP):
+    """One quarter of the QE/QT rule.
+
+    Takes: this quarter's shadow rate, last quarter's QE stock Q (% of GDP above base), k, caps.
+    Returns: (policy rate, new QE stock).
+    """
+    target = k * max(0.0, -shadow)
+    Q = min(target, Q + qe_cap) if target >= Q else max(target, Q - qt_cap)
+    return max(0.0, shadow + Q / k), Q
 
 
 def k_sensitivity(shadow, base, est, ks=(5.0, 7.5, 12.5, 15.0)):

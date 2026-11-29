@@ -2,6 +2,7 @@
 #Reads data/output/comparison.csv (run models/compare.py first) and writes
 #report/figures/sho_vs_actual_fedfunds.png. Needs matplotlib.
 
+import json
 import os
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -11,6 +12,7 @@ SHO = "#eb6834"       # categorical slot 2
 INK, INK_2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 c = pd.read_csv("data/output/comparison.csv", index_col=0, parse_dates=True)
+p = json.load(open("data/output/sho_params.json"))["sho"]
 below = c["sho_shadow"].where(c["sho_shadow"] < 0)
 
 fig, ax = plt.subplots(figsize=(11, 5.2), facecolor=SURFACE)
@@ -34,7 +36,8 @@ for col, color, name in [("fedfunds", ACTUAL, "Actual"), ("sho", SHO, "SHO")]:
 
 ax.set_title("Federal funds rate: actual vs SHO rule", loc="left", fontsize=13, color=INK, pad=24)
 ax.text(0, 1.02, "Quarterly, percent. Shaded: actual Fed at the zero lower bound. "
-        "SHO rule: λ = 0.941, φπ = 1.05, φn = 1.00 (ω = 1, r = 0.65).",
+        f"SHO rule: λ = {p['lam']:.3f}, φπ = {p['phi_pi']:.2f}, φn = {p['phi_n']:.2f} "
+        f"(ω = {p['omega']:g}, r = {p['r']:.2f}; economy estimated on {p['estimation_sample']}).",
         transform=ax.transAxes, fontsize=9, color=INK_2)
 ax.set_ylabel("Percent", color=INK_2, fontsize=9)
 ax.grid(axis="y", color=GRID, lw=0.8)
