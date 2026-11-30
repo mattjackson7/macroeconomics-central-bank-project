@@ -39,6 +39,11 @@ EXOGENOUS = {                                            # shocks that would hav
     "pandemic": ("2020-01-01", "2020-10-01"),
     "supply_energy": ("2021-01-01", "2022-10-01"),
 }
+OIL_START, OIL_END = "1965-01-01", "1985-10-01"         # the Great Inflation, same method
+OIL_EVENTS = {
+    "opec_embargo": ("1973-10-01", "1974-10-01"),
+    "iran_revolution": ("1979-04-01", "1980-04-01"),
+}
 
 
 def setup(df=None):
@@ -50,18 +55,38 @@ def setup(df=None):
     """
     df = load() if df is None else df
     p = sho_params(df)
-    k = estimate_k(df)["k"]
     base = base_assets(df)
-    qe_act = (df["fed_assets_gdp"] - base).clip(lower=0).fillna(0.0)
-    z_act = df["fedfunds"] - qe_act / k - df["infl"] - df["rstar"]
-    x, n = df["infl_gap"], df["u_gap"]
-    a = alpha_path(df.index, p["alpha"])
-    ex = x - a.shift(1) * x.shift(1) + p["h"] * n.shift(1)
-    en = n - p["rho"] * n.shift(1) - p["g"] * z_act.shift(1)
-    tay = taylor.estimate_taylor_rule(taylor.load_taylor_data())["coefficients"]
-    return {"df": df, "h": p["h"], "g": p["g"], "rho": p["rho"], "theta": p["theta"], "a": a,
-            "k": k, "base": base, "qe_act": qe_act, "ex": ex, "en": en, "sho": p, "taylor": tay,
-            "repricing": estimate_repricing(df)}
+    s = {"df": df, "h": p["h"], "g": p["g"], "rho": p["rho"], "theta": p["theta"],
+         "a": alpha_path(df.index, p["alpha"]), "k": estimate_k(df)["k"], "base": base,
+         "qe_act": (df["fed_assets_gdp"] - base).clip(lower=0).fillna(0.0), "sho": p,
+         "taylor": taylor.estimate_taylor_rule(taylor.load_taylor_data())["coefficients"],
+         "repricing": estimate_repricing(df), "events": EXOGENOUS, "qe_stock_cap": None,
+         "taylor_neutral": TAYLOR_NEUTRAL}
+    return _back_out(s)
+
+
+def _back_out(s):
+    """Takes: setup() dict. Returns: the same dict with shocks ex, en backed out under its economy."""
+    df, x, n = s["df"], s["df"]["infl_gap"], s["df"]["u_gap"]
+    z_act = df["fedfunds"] - s["qe_act"] / s["k"] - df["infl"] - df["rstar"]
+    s["ex"] = x - s["a"].shift(1) * x.shift(1) + s["h"] * n.shift(1)
+    s["en"] = n - s["rho"] * n.shift(1) - s["g"] * z_act.shift(1)
+    return s
+
+
+def variant(s, h_mult=1.0, g_mult=1.0, k_mult=1.0, alpha=None, **options):
+    """A different true economy or policy setting, with the rules unchanged.
+
+    The SHO rule keeps the coefficients it was designed with on the estimated economy; the shocks
+    are backed out again so the actual policy still reproduces history in the variant economy.
+    Takes: setup() dict, multipliers on h, g and k, anchored alpha (None keeps the estimate),
+           and any of qe_stock_cap, taylor_neutral, events to override.
+    Returns: new setup-style dict.
+    """
+    v = dict(s, h=s["h"] * h_mult, g=s["g"] * g_mult, k=s["k"] * k_mult, **options)
+    if alpha is not None:
+        v["a"] = alpha_path(s["df"].index, alpha)
+    return _back_out(v)
 
 
 def _policy(name, s):
@@ -76,7 +101,7 @@ def _policy(name, s):
 
         def rule(t, x, n, mem):
             shadow = df.at[t, "rstar"] + PI_STAR + x + c["phi_pi"] * x - c["phi_n"] * n
-            return qe_step(shadow, mem.get("Q", 0.0), k)
+            return qe_step(shadow, mem.get("Q", 0.0), k, stock_cap=s["qe_stock_cap"])
         return rule
 
     if name == "taylor":
@@ -84,12 +109,12 @@ def _policy(name, s):
 
         def rule(t, x, n, mem):
             prev = mem.get("shadow", df["fedfunds"].shift(1)[t])
-            neutral = (df.at[t, "rstar"] + PI_STAR if TAYLOR_NEUTRAL == "time_varying"
+            neutral = (df.at[t, "rstar"] + PI_STAR if s["taylor_neutral"] == "time_varying"
                        else c["steady_rate_at_target"])
             shadow = (c["rho"] * prev + (1 - c["rho"]) * neutral
                       + c["gamma_pi"] * x + c["gamma_y"] * (-s["theta"] * n))
             mem["shadow"] = shadow
-            return qe_step(shadow, mem.get("Q", 0.0), k)
+            return qe_step(shadow, mem.get("Q", 0.0), k, stock_cap=s["qe_stock_cap"])
         return rule
 
     raise ValueError(f"unknown policy {name}")
@@ -102,7 +127,7 @@ def _shocks(s, which):
         return ex, en
     keep = pd.Series(False, index=ex.index)
     if which == "events":
-        for start, end in EXOGENOUS.values():
+        for start, end in s["events"].values():
             keep.loc[start:end] = True
     return ex.where(keep, 0.0), en.where(keep, 0.0)
 
@@ -216,6 +241,14 @@ if __name__ == "__main__":
         for p, sim in sims.items():
             scores.append({"event": "since1996", "shocks": which, "policy": p, **score(sim)})
     hist.to_csv("data/output/backtest_since1996_history.csv")
+
+    oil = variant(s, events=OIL_EVENTS)
+    sims = {p: simulate(oil, p, OIL_START, OIL_END, "events") for p in ["taylor", "sho"]}
+    pd.concat(sims, names=["policy"]).reset_index().to_csv("data/output/backtest_1970s_oil.csv", index=False)
+    s["df"].loc[OIL_START:OIL_END, ["infl", "unrate", "fedfunds", "u_star"]].to_csv(
+        "data/output/backtest_1970s_history.csv")
+    for p, sim in sims.items():
+        scores.append({"event": "1970s_oil", "shocks": "events", "policy": p, **score(sim)})
     scores = pd.DataFrame(scores)
     scores.to_csv("data/output/backtest_scores.csv", index=False)
     pd.set_option("display.width", 200)

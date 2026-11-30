@@ -74,13 +74,16 @@ def qe_path(shadow, k, base, qe_cap=QE_CAP, qt_cap=QT_CAP):
     return pd.DataFrame(rows).set_index("date")
 
 
-def qe_step(shadow, Q, k, qe_cap=QE_CAP, qt_cap=QT_CAP):
+def qe_step(shadow, Q, k, qe_cap=QE_CAP, qt_cap=QT_CAP, stock_cap=None):
     """One quarter of the QE/QT rule.
 
-    Takes: this quarter's shadow rate, last quarter's QE stock Q (% of GDP above base), k, caps.
+    Takes: this quarter's shadow rate, last quarter's QE stock Q (% of GDP above base), k, caps
+           on purchases and runoff per quarter, optional cap on the QE stock itself.
     Returns: (policy rate, new QE stock).
     """
     target = k * max(0.0, -shadow)
+    if stock_cap is not None:
+        target = min(target, stock_cap)
     Q = min(target, Q + qe_cap) if target >= Q else max(target, Q - qt_cap)
     return max(0.0, shadow + Q / k), Q
 

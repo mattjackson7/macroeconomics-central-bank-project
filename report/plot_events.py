@@ -103,3 +103,14 @@ for which, title, note in [
     b = pd.read_csv(f"data/output/backtest_since1996_{which}.csv", parse_dates=["date"])
     draw(b, ["taylor", "sho"], title, note, f"report/figures/since1996_{which}.png", hist=hist,
          windows=EVENT_WINDOWS if which == "events" else ())
+
+# The Great Inflation, same method: the rules replace the Fed from 1965, hit only by the oil shocks
+oil_hist = pd.read_csv("data/output/backtest_1970s_history.csv", index_col=0, parse_dates=True)
+oil_hist = with_miss(oil_hist.rename(columns={"fedfunds": "rate"}).assign(x=lambda d: d["infl"] - 2,
+                                                                          n=lambda d: d["unrate"] - d["u_star"]))
+draw(pd.read_csv("data/output/backtest_1970s_oil.csv", parse_dates=["date"]), ["taylor", "sho"],
+     "Replacing the Fed in 1965: oil shocks only",
+     "Both rules start from the actual economy in 1965 and face only the shaded oil shocks (1973–74 embargo, "
+     "1979–80 Iran); grey line is history (all shocks). Dashed line: 2% target.",
+     "report/figures/since1965_oil.png", hist=oil_hist,
+     windows=[("1973-10-01", "1974-10-01", "OPEC\nembargo"), ("1979-04-01", "1980-04-01", "Iran")])
