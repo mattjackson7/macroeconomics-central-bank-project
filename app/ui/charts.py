@@ -43,8 +43,9 @@ def policy_chart(inflation: pd.Series, policy_rate: pd.Series, start: pd.Timesta
                              line=dict(color=t.INFLATION, width=2.1),
                              hovertemplate="Core PCE inflation  <b>%{y:.1f}%</b><extra></extra>"))
 
-    lo_y = min(0.0, float(np.nanmin([infl.min(), rate.min()]))) - 0.15
-    hi_y = float(np.nanmax([infl.max(), rate.max()])) * 1.08 + 0.2
+    shown = [infl, rate] + [p[p.index >= start] for _, p in rule_paths or []]
+    lo_y = min(0.0, float(np.nanmin([s.min() for s in shown]))) - 0.15
+    hi_y = float(np.nanmax([s.max() for s in shown])) * 1.08 + 0.2
     span_years = (infl.index[-1] - start).days / 365.25
     height, m_top, m_bottom = 468, 12, 34
     px_per_pt = (height - m_top - m_bottom) / (hi_y - lo_y)  # pixels per percentage point
@@ -116,3 +117,46 @@ def sparkline(series: pd.Series, uid: str) -> str:
   </svg>
   <span class="dot" style="top:{top_pct:.1f}%"></span>
 </div>"""
+
+
+def lines(traces: list[tuple[str, pd.Series, str, str]], height: int = 360, suffix: str = "%",
+          target: float | None = None, windows: list[tuple[str, str]] | None = None,
+          x_title: str | None = None, decimals: int = 1) -> go.Figure:
+    """Several series on one axis, in the same style as policy_chart.
+
+    Takes: traces as (name, series, color, dash) with dash "solid", "dot" or "dash"; height in px;
+           suffix for the y ticks and hover ("%" or ""); target (optional dashed reference line, e.g. 2.0);
+           windows (optional (start, end) date pairs shaded behind the lines); x_title (optional, for a
+           non-date x axis); decimals shown on hover.
+    Returns: a Plotly figure.
+    """
+    fig = go.Figure()
+    for start, end in windows or []:
+        fig.add_vrect(x0=start, x1=end, fillcolor="rgba(255,255,255,0.045)", line_width=0, layer="below")
+    for name, s, color, dash in traces:
+        s = s.dropna()
+        fig.add_trace(go.Scatter(x=s.index, y=s, name=name,
+                                 line=dict(color=color, width=1.4 if dash == "dot" else 1.8, dash=dash),
+                                 hovertemplate=f"{name}  <b>%{{y:.{decimals}f}}{suffix}</b><extra></extra>"))
+    if target is not None:
+        fig.add_hline(y=target, line=dict(color="rgba(235,229,217,0.38)", width=1, dash="dash"))
+    dates = x_title is None
+    fig.update_layout(
+        height=height, margin=dict(l=46, r=24, t=12, b=40 if x_title else 34),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=t.DISPLAY, color=t.MUTED, size=12),
+        showlegend=True, hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, font=dict(size=11, color=t.MUTED),
+                    bgcolor="rgba(0,0,0,0)"),
+        hoverlabel=dict(bgcolor="#151b25", bordercolor="rgba(255,255,255,0.12)",
+                        font=dict(family=t.DISPLAY, color=t.TEXT, size=12)),
+        xaxis=dict(showgrid=False, showline=True, linecolor="rgba(255,255,255,0.14)", ticks="outside",
+                   tickcolor="rgba(255,255,255,0.14)", ticklen=4, tickangle=0, fixedrange=True,
+                   title=dict(text=x_title, font=dict(size=11)) if x_title else None,
+                   **(dict(hoverformat="%b %Y", tickformat="%Y", nticks=12) if dates else {}),
+                   showspikes=True, spikecolor="rgba(235,229,217,0.28)", spikethickness=-1, spikedash="solid",
+                   spikemode="across"),
+        yaxis=dict(gridcolor="rgba(255,255,255,0.055)", zeroline=False, ticksuffix=suffix, tickformat=".1f",
+                   fixedrange=True, nticks=8, side="left"),
+    )
+    return fig

@@ -276,3 +276,21 @@ def stub(lead: str, feeds: list[tuple[str, str]]) -> None:
     html(f'<div class="stub rise"><p class="lead">{escape(lead)}</p>'
          f'<div class="section-head"><span class="eyebrow">Inputs</span><span class="note">Not yet connected</span></div>'
          f'<div class="feeds">{rows}</div></div>')
+
+
+# ---- Cards for the Policy, Scenarios, Research and Forecasts pages ------------------------
+
+def card(title: str, note: str, groups: list[tuple[str, str, list[tuple[str, str | None, str]]]]) -> None:
+    """Renders a card in the same style as the Overview policy panel.
+
+    Takes: title and note for the head; groups as (eyebrow, right-hand eyebrow, rows), where each row is
+           (label, value or None, detail line).
+    """
+    body = "".join(f'<div class="group"><div class="eyebrow"><span>{escape(g)}</span><span>{escape(r)}</span></div>'
+                   + "".join(_row(escape(k), v, escape(d)) for k, v, d in rows) + "</div>"
+                   for g, r, rows in groups)
+    html(f"""
+<div class="policy">
+  <div class="head"><span class="title-caps" style="font-size:.86rem">{escape(title)}</span><span class="eyebrow" style="font-size:.6rem">{escape(note)}</span></div>
+  {body}
+</div>""")
