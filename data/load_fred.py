@@ -21,7 +21,8 @@ SERIES = {
     "m2": "M2SL",
     "debt_public": "FYGFDPUN",
     "net_interest": "A091RC1Q027SBEA",
-    "interest_outlays": "FYOINT",   # budget net interest, fiscal year (NIPA series above includes non-debt interest)
+    "interest_outlays": "FYOINT",
+    "ppi_commodities": "PPIACO",    # commodity prices, for the VAR (removes the "price puzzle")   # budget net interest, fiscal year (NIPA series above includes non-debt interest)
     "gdp_nominal": "GDP",
     "breakeven_10y": "T10YIE",
     "vix": "VIXCLS",

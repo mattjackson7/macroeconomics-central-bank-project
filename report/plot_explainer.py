@@ -1,7 +1,7 @@
-#Explainer figures for the presentation: why the SHO rule works
-#  explainer_damping.png   one shock, no others: SHO vs estimated Taylor rule (the "spring" picture)
+#Explainer figures for the presentation: why our rule works
+#  explainer_damping.png   one shock, no others: our rule vs estimated Taylor rule (the "spring" picture)
 #  explainer_tradeoff.png  outcome loss and ZLB risk across lambda, with the chosen rule marked
-#  explainer_scorecard.png since-1996 replay with exogenous shocks only, Taylor vs SHO
+#  explainer_scorecard.png since-1996 replay with exogenous shocks only, Taylor vs our rule
 #Reads data/output/sho_params.json and backtest_scores.csv; run models/compare.py and
 #models/backtest.py first. Run from the repo root. Needs matplotlib.
 
@@ -62,7 +62,7 @@ os.makedirs("report/figures", exist_ok=True)
 
 # 1. The spring picture
 lines = [("taylor", TAYLOR, "-", "Estimated Taylor rule (the Fed's past behaviour)"),
-         ("sho", SHO, "-", f"SHO plan (λ = {sho['lam']:.2f})")]
+         ("sho", SHO, "-", f"Our rule (λ = {sho['lam']:.2f})")]
 fig, axes = plt.subplots(2, 3, figsize=(14, 7.4), facecolor=SURFACE)
 for row, (x0, n0, shock) in enumerate([(1.0, 0.0, "Inflation 1 point above target"),
                                        (0.0, 1.0, "Unemployment 1 point above its natural rate")]):
@@ -77,7 +77,7 @@ for row, (x0, n0, shock) in enumerate([(1.0, 0.0, "Inflation 1 point above targe
         if col == 0:
             ax.text(0, 1.16, shock, transform=ax.transAxes, fontsize=11, color=INK, fontweight="bold")
         ax.set_xlabel("Quarters after the shock", color=INK_2, fontsize=8.5)
-fig.suptitle("One shock, nothing else: the SHO plan returns without overshooting", x=0.01, ha="left",
+fig.suptitle("One shock, nothing else: our rule returns without overshooting", x=0.01, ha="left",
              fontsize=13, color=INK)
 fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper right", ncol=2, frameon=False,
            fontsize=9, labelcolor=INK)
@@ -95,7 +95,7 @@ for ax, vals, title in [(axes[0], outcome, "Inflation and unemployment loss (low
                         (axes[1], zlb, "Share of quarters the rule wants a rate below zero (%)")]:
     style(ax, title)
     ax.plot(lams, vals, color=INK_2, lw=2)
-    for c, name in [(unc, "Best for outcomes alone"), (sho, "SHO plan: least ZLB risk")]:
+    for c, name in [(unc, "Best for outcomes alone"), (sho, "Our rule: least ZLB risk")]:
         y = np.interp(c["lam"], lams, vals)
         ax.plot(c["lam"], y, "o", ms=9, color=SHO if c is sho else INK, mec=SURFACE, mew=2, zorder=3)
         ax.annotate(f"{name}\nλ = {c['lam']:.2f}: {y:.1f}", (c["lam"], y), xytext=(-10, 14),
@@ -122,7 +122,7 @@ for ax, (m, label) in zip(axes, metrics):
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width() / 2, v, f"{v:.1f}" if m.endswith("rms") else f"{v:.0f}", ha="center",
                 va="bottom", fontsize=9, color=INK)
-    ax.set_xticks([0, 1], ["Taylor", "SHO"])
+    ax.set_xticks([0, 1], ["Taylor", "Our rule"])
     ax.set_yticks([])
 fig.suptitle("Replacing the Fed since 1996 (exogenous shocks only): lower is better on every measure",
              x=0.01, ha="left", fontsize=13, color=INK)

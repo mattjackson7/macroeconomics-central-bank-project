@@ -16,7 +16,7 @@ y = range(len(r))
 ax.hlines(y, r["sho_loss_w1.0"], r["taylor_loss_w1.0"], color=GRID, lw=3, zorder=1)
 ax.scatter(r["taylor_loss_w1.0"], y, s=70, color=TAYLOR, edgecolors=SURFACE, linewidths=2, zorder=3,
            label="Estimated Taylor rule")
-ax.scatter(r["sho_loss_w1.0"], y, s=70, color=SHO, edgecolors=SURFACE, linewidths=2, zorder=3, label="SHO plan")
+ax.scatter(r["sho_loss_w1.0"], y, s=70, color=SHO, edgecolors=SURFACE, linewidths=2, zorder=3, label="Our rule")
 for i, row in r.iterrows():
     ax.annotate(f"{row['taylor_loss_w1.0']:.1f}", (row["taylor_loss_w1.0"], i), xytext=(8, 0),
                 textcoords="offset points", va="center", fontsize=8, color=INK_2)
@@ -35,10 +35,10 @@ for side in ["top", "right", "left"]:
 ax.spines["bottom"].set_color(INK_2)
 ax.tick_params(colors=INK_2, labelsize=8.5, length=0)
 ax.legend(loc="lower right", frameon=False, fontsize=9, labelcolor=INK)
-fig.suptitle("If our model of the economy is wrong, the SHO plan still wins, and barely changes",
+fig.suptitle("If our model of the economy is wrong, our rule still wins, and barely changes",
              x=0.01, ha="left", fontsize=13, color=INK)
 fig.text(0.01, 0.01, "Each row reruns the 1996–2026 replay in a different 'true' economy or policy setup; "
-         "the SHO rule keeps the coefficients designed on our estimates.", fontsize=8, color=INK_2)
+         "our rule keeps the coefficients designed on our estimates.", fontsize=8, color=INK_2)
 fig.tight_layout(rect=(0, 0.03, 1, 0.95))
 os.makedirs("report/figures", exist_ok=True)
 fig.savefig("report/figures/robustness.png", dpi=160, facecolor=SURFACE)

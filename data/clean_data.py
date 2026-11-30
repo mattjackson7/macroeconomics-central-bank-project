@@ -31,6 +31,7 @@ RAW = {
     "dollar": "DTWEXBGS",
     "vix": "VIXCLS",
     "nfci": "NFCI",
+    "ppi_commodities": "PPIACO",
     "rstar": "RSTAR_HLW",
 }
 
@@ -96,6 +97,8 @@ def build(episode=None):
     df["infl"] = 100 * (p / p.shift(4) - 1)                # year over year
     df["infl_qoq"] = 100 * ((p / p.shift(1)) ** 4 - 1)     # annualized quarter over quarter
     df["infl_gap"] = df["infl"] - PI_STAR
+    c = df["ppi_commodities"]
+    df["commodity_infl"] = 100 * (c / c.shift(4) - 1)      # year over year
     df["u_gap"] = df["unrate"] - df["u_star"]
     df["y_gap"] = np.nan if episode else 100 * (df["gdp_real"] / df["gdp_pot"] - 1)
     df["gdp_growth"] = 100 * ((df["gdp_real"] / df["gdp_real"].shift(1)) ** 4 - 1)

@@ -1,4 +1,4 @@
-#Figures: each historical event replayed under the actual policy, the estimated Taylor rule and the SHO rule
+#Figures: each historical event replayed under the actual policy, the estimated Taylor rule and our rule
 #Reads data/output/backtest_<event>.csv and backtest_since1996_*.csv (run models/backtest.py first)
 #and writes report/figures/event_<event>.png and since1996_<shocks>.png. Needs matplotlib.
 #The last panel is the running total of the dual-mandate miss, inflation gap^2 + unemployment gap^2:
@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 COLORS = {"actual": "#2a78d6", "sho": "#eb6834", "taylor": "#1baf7a"}   # categorical slots 1-3
-NAMES = {"actual": "Actual Fed", "taylor": "Estimated Taylor rule", "sho": "SHO plan"}
+NAMES = {"actual": "Actual Fed", "taylor": "Estimated Taylor rule", "sho": "Our rule"}
 HISTORY = "#8f8e88"
 INK, INK_2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 EVENTS = {
