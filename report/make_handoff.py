@@ -32,6 +32,8 @@ sc = pd.read_csv(OUT + "backtest_scores.csv")
 rob = pd.read_csv(OUT + "robustness.csv")
 var = pd.read_csv(OUT + "var_scores.csv")
 v21 = pd.read_csv(OUT + "comparison_vintage_2022_liftoff.csv", index_col=0, parse_dates=True).iloc[-1]
+rt = pd.read_csv("data/clean/realtime.csv", index_col=0, parse_dates=True).loc["1996":]
+rt_row = rob[rob["scenario"].str.contains("first published")].iloc[0]
 fed_lam = implied_lambda(tay["phi_pi"] - 1, tay["phi_y"] * sho["theta"], sho["h"], sho["g"], sho["rho"])
 sd = [v ** 0.5 for v in (sho["Sigma"][0][0], sho["Sigma"][1][1])]
 
@@ -243,6 +245,24 @@ add("<p>A vector autoregression of commodity inflation, the inflation gap, the u
     "growing while the VAR's level off. The VAR is only valid in its own era: applied after 1985 it turns the 2008 "
     "commodity crash into deep deflation under any rule, so it is used for the 1965–85 test only.</p>")
 
+add("<h3>3.8 Look-ahead bias and real-time data</h3>")
+add("<p>Two kinds of look-ahead bias matter. <b>Estimation look-ahead</b> (fitting a rule on the period it is tested "
+    "on): our rule's coefficients come only from 1960\u201377 data, so none of the 1996\u20132026 test period is used. "
+    "The one design input that uses today's data, the neutral rate r* when choosing \u03bb, makes no difference: with "
+    "the r* known in 1996 the rule comes out identical. Inputs estimated on later data apply to both rules equally "
+    "(QE effect and caps, debt repricing, anchoring \u03b1) or favour the comparison rule: the estimated Taylor rule "
+    "is fitted on 1960\u20132026, the very period it is tested on.</p>")
+add(f"<p><b>Information look-ahead</b> (a rule reacting to data the Fed did not have yet): in the main replays both "
+    f"rules see revised data. To remove this, the robustness test \"Rules see data as first published\" rebuilds each "
+    f"quarter's inflation, unemployment and CBO natural rate as published about six weeks after the quarter ended, from "
+    f"the Federal Reserve Bank of St. Louis's ALFRED archive, and lets both rules react to those while the economy runs on "
+    f"the true values. Over 1996\u20132026 the real-time view of inflation was typically {(rt['err_x'] ** 2).mean() ** 0.5:.2f} "
+    f"points off and of the unemployment gap {(rt['err_n'] ** 2).mean() ** 0.5:.2f} points. With real-time data our "
+    f"rule's loss is {rt_row['sho_loss_w1.0']:.2f} (vs {rob['sho_loss_w1.0'].iloc[0]:.2f}) and the Taylor rule's "
+    f"{rt_row['taylor_loss_w1.0']:.2f} (vs {rob['taylor_loss_w1.0'].iloc[0]:.2f}). ALFRED coverage: unemployment "
+    f"throughout, core PCE inflation from 2000, the CBO natural rate from 2011; earlier quarters use revised data. "
+    f"The neutral rate r* is not available in real time and stays as estimated today.</p>")
+
 add("<h2>4. Figures</h2>")
 figure("explainer_damping.png", "One shock, nothing else: the spring picture",
        "A single 1-point shock to inflation (top) or unemployment (bottom), with no other shocks, under our rule "
@@ -272,7 +292,8 @@ figure("since1965_oil.png", "Replacing the Fed in 1965: oil shocks only",
        "Our rule's inflation peaks near 7% instead of 10%. Its unemployment rises before 1973 because the natural rate "
        "was about 6% then, not because of a recession.", "Report section 7 (critical analysis of past policy)")
 figure("robustness.png", "Robustness: if our model is wrong",
-       "Twelve scenarios with a different true economy or policy setup; our rule keeps its original coefficients.",
+       f"{len(rob)} scenarios with a different true economy, policy setup or real-time data; our rule keeps its original "
+       "coefficients.",
        "Our rule wins every scenario and its loss barely moves; the Taylor rule's swings widely.",
        "Robustness slide; report section 5 (stress testing)")
 figure("var_check.png", "Second opinion: the VAR",
@@ -342,7 +363,9 @@ add("<h2>7. Limitations and likely questions</h2><ul>"
     "rule does in our model; present it as \"a fixed rule based on the Fed's past behaviour\".</li>"
     "<li><b>Static comparisons</b> (Figures 9 and 10) apply each rule to actual history without feedback; they "
     "overstate gaps in high-inflation periods because a tighter rule would have kept inflation lower.</li>"
-    "<li><b>The VAR</b> uses only 64 quarters, so it is a second opinion, not proof.</li></ul>")
+    "<li><b>The VAR</b> uses only 64 quarters, so it is a second opinion, not proof.</li>"
+    "<li><b>Look-ahead bias</b> is limited to inputs both rules share (section 3.8); with data as first published our "
+    "rule's result is unchanged. Real-time r* is not available.</li></ul>")
 
 add("<h2>8. Data sources</h2>")
 table(["Variable", "Source (FRED ID unless noted)"], [
@@ -353,9 +376,10 @@ table(["Variable", "Source (FRED ID unless noted)"], [
     ["Debt held by the public", "FYGFDPUN"], ["Federal interest outlays", "FYOINT"],
     ["Commodity prices (VAR)", "PPIACO"], ["Neutral real rate r*", "NY Fed Holston–Laubach–Williams estimates"],
     ["Real-time data (2008, 2020, 2022)", "ALFRED vintages of PCEPILFE, UNRATE, GDPC1"],
+    ["Real-time data, every quarter (robustness)", "ALFRED release histories of PCEPILFE, UNRATE, NROU"],
 ])
 add(f"<p>Data downloaded November 2026. To reproduce, from the repository root run in order: data/load_fred.py, "
-    f"data/load_rstar.py, data/clean_data.py, models/compare.py, models/balance_sheet.py, models/debt.py, "
+    f"data/load_rstar.py, data/load_realtime.py, data/clean_data.py, models/compare.py, models/balance_sheet.py, models/debt.py, "
     f"models/backtest.py, models/robustness.py, models/var_model.py, then the report/plot_*.py scripts and "
     f"report/make_handoff.py.</p>")
 

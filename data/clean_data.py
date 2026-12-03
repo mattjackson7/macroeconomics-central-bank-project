@@ -118,10 +118,67 @@ def build(episode=None):
     return df
 
 
+DECISION_LAG = pd.Timedelta(days=45)    # data as published about six weeks after each quarter ends
+
+
+def _vintage(rel, when):
+    """Takes a release history (date, realtime_start, value) and a date.
+    Returns: the series as it was published on that date (latest value of each observation), or None."""
+    r = rel[rel["realtime_start"] <= when]
+    if r.empty:
+        return None
+    return r.sort_values("realtime_start").groupby("date")["value"].last().dropna()
+
+
+def build_realtime(revised):
+    """Real-time versions of the inputs our rules react to, quarter by quarter.
+
+    Takes: the revised quarterly DataFrame from build(). Returns: DataFrame by quarter with infl_rt,
+    unrate_rt, u_star_rt (as published DECISION_LAG after the quarter ended; NaN where ALFRED has no
+    vintage that early) and err_x, err_n: real-time minus revised inflation gap and unemployment gap
+    (0 where there is no real-time record).
+    """
+    rel = {}
+    for sid in ["PCEPILFE", "UNRATE", "NROU"]:
+        r = pd.read_csv(f"data/raw/realtime/{sid}_releases.csv", parse_dates=["date", "realtime_start"])
+        r["value"] = pd.to_numeric(r["value"], errors="coerce")
+        rel[sid] = r
+    rows = []
+    for q in revised.index:
+        when = q + pd.DateOffset(months=3) + DECISION_LAG
+        row = {"date": q}
+        p = _vintage(rel["PCEPILFE"], when)
+        if p is not None:
+            now, ago = p[(p.index >= q) & (p.index < q + pd.DateOffset(months=3))], \
+                p[(p.index >= q - pd.DateOffset(years=1)) & (p.index < q - pd.DateOffset(months=9))]
+            if len(now) and len(ago) == 3:
+                row["infl_rt"] = 100 * (now.mean() / ago.mean() - 1)
+        u = _vintage(rel["UNRATE"], when)
+        if u is not None:
+            m = u[(u.index >= q) & (u.index < q + pd.DateOffset(months=3))]
+            if len(m):
+                row["unrate_rt"] = m.mean()
+        n = _vintage(rel["NROU"], when)
+        if n is not None and q in n.index:
+            row["u_star_rt"] = n[q]
+        rows.append(row)
+    rt = pd.DataFrame(rows).set_index("date")
+    infl = rt["infl_rt"].fillna(revised["infl"])
+    un = rt["unrate_rt"].fillna(revised["unrate"])
+    us = rt["u_star_rt"].fillna(revised["u_star"])
+    rt["err_x"] = infl - revised["infl"]
+    rt["err_n"] = (un - us) - (revised["unrate"] - revised["u_star"])
+    return rt
+
+
 if __name__ == "__main__":
     os.makedirs("data/clean", exist_ok=True)
     df = build()
     df.to_csv("data/clean/quarterly.csv")
+    rt = build_realtime(df)
+    rt.to_csv("data/clean/realtime.csv")
+    print("real-time: inflation from", rt["infl_rt"].first_valid_index().date(), "| unemployment from",
+          rt["unrate_rt"].first_valid_index().date(), "| natural rate from", rt["u_star_rt"].first_valid_index().date())
     print(f"latest: {len(df)} quarters, {df.index.min().date()} to {df.index.max().date()}")
     for episode, vdate in VINTAGES.items():
         v = build(episode)

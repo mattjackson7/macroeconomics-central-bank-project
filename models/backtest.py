@@ -15,6 +15,8 @@
 #shocks from EXOGENOUS events the Fed did not cause, zero otherwise) or "none" (policy only).
 #Backed-out shocks also absorb Fed actions the model leaves out (guidance, credibility, lending),
 #so "events" from REPLAY_START is the cleanest comparison of replacing the Fed with each rule.
+#With s["obs_err"] set (see real_time()), the rules react to the gaps as first published (ALFRED) while
+#the economy runs on the revised values: the information a central bank actually had.
 #Run from the repo root: python models/backtest.py
 
 import numpy as np
@@ -61,7 +63,7 @@ def setup(df=None):
          "qe_act": (df["fed_assets_gdp"] - base).clip(lower=0).fillna(0.0), "sho": p,
          "taylor": taylor.estimate_taylor_rule(taylor.load_taylor_data())["coefficients"],
          "repricing": estimate_repricing(df), "events": EXOGENOUS, "qe_stock_cap": None,
-         "taylor_neutral": TAYLOR_NEUTRAL}
+         "taylor_neutral": TAYLOR_NEUTRAL, "obs_err": None}
     return _back_out(s)
 
 
@@ -74,13 +76,18 @@ def _back_out(s):
     return s
 
 
+def real_time(path="data/clean/realtime.csv"):
+    """Takes the path written by data/clean_data.py. Returns its err_x, err_n columns (real-time minus revised)."""
+    return pd.read_csv(path, index_col=0, parse_dates=True)[["err_x", "err_n"]]
+
+
 def variant(s, h_mult=1.0, g_mult=1.0, k_mult=1.0, alpha=None, **options):
     """A different true economy or policy setting, with the rules unchanged.
 
     The SHO rule keeps the coefficients it was designed with on the estimated economy; the shocks
     are backed out again so the actual policy still reproduces history in the variant economy.
     Takes: setup() dict, multipliers on h, g and k, anchored alpha (None keeps the estimate),
-           and any of qe_stock_cap, taylor_neutral, events to override.
+           and any of qe_stock_cap, taylor_neutral, events, obs_err to override.
     Returns: new setup-style dict.
     """
     v = dict(s, h=s["h"] * h_mult, g=s["g"] * g_mult, k=s["k"] * k_mult, **options)
@@ -148,8 +155,11 @@ def simulate(s, policy, start, end, shocks="all"):
     if policy != "actual":
         Q0 = s["qe_act"][idx[0]]
     mem, rows = ({} if policy == "actual" else {"Q": Q0}), []
+    err = s["obs_err"]
     for i, t in enumerate(idx):
-        rate, Q = rule(t, x, n, mem)
+        # Rules see the gaps as measured at the time when obs_err (real-time minus revised) is given
+        ox, on = (x + err.at[t, "err_x"], n + err.at[t, "err_n"]) if err is not None and t in err.index else (x, n)
+        rate, Q = rule(t, ox, on, mem)
         mem.update(rate=rate, Q=Q)
         stance = rate - Q / s["k"]
         z = stance - (PI_STAR + x) - df.at[t, "rstar"]

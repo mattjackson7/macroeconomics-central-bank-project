@@ -6,7 +6,7 @@
 
 import numpy as np
 import pandas as pd
-from backtest import REPLAY_END, REPLAY_START, score, setup, simulate, variant
+from backtest import REPLAY_END, REPLAY_START, real_time, score, setup, simulate, variant
 from balance_sheet import estimate_k
 
 
@@ -30,6 +30,7 @@ def scenarios(s):
         ("QE", f"QE size capped at the Fed's largest ({fed_max_qe:.0f}% of GDP)",
          variant(s, qe_stock_cap=fed_max_qe)),
         ("Taylor rule", "Taylor with its fixed estimated neutral rate", variant(s, taylor_neutral="fixed")),
+        ("Real-time data", "Rules see data as first published (ALFRED)", variant(s, obs_err=real_time())),
     ]
 
 
