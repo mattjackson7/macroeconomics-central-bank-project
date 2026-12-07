@@ -10,11 +10,11 @@ gatherUsageStats = false
 [theme]
 base = "light"
 primaryColor = "#7b1f2e"
-backgroundColor = "#ffffff"
+backgroundColor = "#f5f7fa"
 secondaryBackgroundColor = "#eef1f5"
 textColor = "#2b3445"
 font = "sans-serif"
-headingFont = "serif"
-borderColor = "#d6dbe3"
+headingFont = "sans-serif"
+borderColor = "#dfe3ea"
 showWidgetBorder = true
 baseRadius = "medium"

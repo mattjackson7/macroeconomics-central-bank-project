@@ -46,13 +46,14 @@ def _range(panel: Panel) -> list[float]:
 
 
 def chart(panels: list[Panel], x, *, x_title: str = "", height: int = 400, shades=(), tips: bool = False,
-          frame_ms: int = 70) -> go.Figure:
+          frame_ms: int = 70, labels: list[str] | None = None) -> go.Figure:
     """Builds the figure.
 
     Takes panels, the shared x values (quarters or dates), an x-axis title, height in px, shades
     [(start, end, label)] for crisis periods, tips (label each line's current value at its tip, which
-    then counts up during Play) and frame_ms (milliseconds per quarter during Play).
-    Returns a plotly Figure with a Play button.
+    then counts up during Play), frame_ms (milliseconds per quarter during Play) and labels (one per x,
+    shown on the timeline under the chart; drag it to scrub to any quarter).
+    Returns a plotly Figure with a Play button and a timeline.
     """
     x = list(x)
     fig = make_subplots(rows=1, cols=len(panels), subplot_titles=[p.title for p in panels],
@@ -99,7 +100,8 @@ def chart(panels: list[Panel], x, *, x_title: str = "", height: int = 400, shade
     fig.update_xaxes(range=[x[0], x[-1]], showgrid=False, automargin=True, linecolor=theme.MUTED, ticks="outside",
                      tickcolor=theme.RULE, title=dict(text=x_title, font=dict(size=14, color=theme.MUTED)))
     fig.update_yaxes(gridcolor=theme.GRID, zeroline=False, linecolor="rgba(0,0,0,0)", automargin=True)
-    bottom = 70 if x_title else 40
+    labels = labels or [str(v) for v in x]
+    bottom = (70 if x_title else 40) + 70
     header_y = 1 + 48 / (height - 100 - bottom)   # legend and Play sit 48px above the plot, over the panel titles
     titles = {p.title for p in panels}
     for a in fig.layout.annotations:
@@ -112,6 +114,17 @@ def chart(panels: list[Panel], x, *, x_title: str = "", height: int = 400, shade
         legend=dict(orientation="h", x=0, xanchor="left", y=header_y, yanchor="bottom", font=dict(size=16),
                     itemwidth=40, traceorder="normal"),
         hovermode="x unified", hoverlabel=dict(font=dict(family=theme.SANS, size=14)),
+        sliders=[dict(
+            active=len(frames) - 1, x=0, len=1, y=0, yanchor="top", pad=dict(t=55 if x_title else 30, b=0),
+            bgcolor=theme.GRID, activebgcolor=theme.MAROON, bordercolor=theme.RULE, borderwidth=1,
+            tickcolor="rgba(0,0,0,0)", ticklen=0, minorticklen=0, font=dict(size=1, color="rgba(0,0,0,0)"),
+            currentvalue=dict(prefix="", xanchor="left", offset=8, font=dict(size=14, color=theme.MUTED)),
+            transition=dict(duration=0),
+            steps=[dict(label=labels[k], method="animate",
+                        args=[[str(k + 1)], dict(frame=dict(duration=0, redraw=False), mode="immediate",
+                                                 transition=dict(duration=0))])
+                   for k in range(len(frames))],
+        )],
         updatemenus=[dict(
             type="buttons", showactive=False, x=1, xanchor="right", y=header_y, yanchor="bottom",
             pad=dict(t=0, r=0), bgcolor="white", bordercolor=theme.MAROON, borderwidth=1.5,
@@ -121,4 +134,32 @@ def chart(panels: list[Panel], x, *, x_title: str = "", height: int = 400, shade
                                            transition=dict(duration=0), fromcurrent=False, mode="immediate")])],
         )],
     )
+    return fig
+
+
+def pairs(labels: list[str], taylor: list[float], ours: list[float], *, x_title: str) -> go.Figure:
+    """One row per test: a grey bar from the Taylor rule's dot (green) to ours (orange), log scale.
+
+    Takes row labels (top to bottom), both rules' values and the x-axis title. Returns a plotly Figure.
+    """
+    labels, rows = list(labels)[::-1], list(range(len(labels)))
+    taylor, ours = list(taylor)[::-1], list(ours)[::-1]
+    fig = go.Figure()
+    for y, t, o in zip(rows, taylor, ours):
+        fig.add_shape(type="line", x0=o, x1=t, y0=y, y1=y, line=dict(color=theme.RULE, width=6), layer="below")
+    for key, values, pos in (("taylor", taylor, "middle right"), ("ours", ours, "middle left")):
+        fig.add_trace(go.Scatter(
+            x=values, y=rows, mode="markers+text", name=NAMES[key], text=[f"  {v:.1f}  " for v in values],
+            textposition=pos, textfont=dict(size=14, color=theme.INK),
+            marker=dict(size=16, color=COLORS[key], line=dict(color="white", width=2)),
+            hovertemplate=f"{NAMES[key]}: %{{x:.1f}}<extra></extra>"))
+    fig.update_yaxes(tickvals=rows, ticktext=labels, showgrid=False, zeroline=False, automargin=True,
+                     tickfont=dict(size=15, color=theme.NAVY), range=[-0.7, len(rows) - 0.3])
+    lo, hi = min(ours + taylor), max(ours + taylor)
+    fig.update_xaxes(type="log", range=[np.log10(lo) - 0.35, np.log10(hi) + 0.35], gridcolor=theme.GRID,
+                     title=dict(text=x_title, font=dict(size=14, color=theme.MUTED)), tickfont=dict(color=theme.MUTED))
+    fig.update_layout(
+        height=110 + 52 * len(rows), margin=dict(l=10, r=20, t=50, b=60), paper_bgcolor="white", plot_bgcolor="white",
+        font=dict(family=theme.SANS, size=15, color=theme.INK), hovermode="closest",
+        legend=dict(orientation="h", x=0, xanchor="left", y=1, yanchor="bottom", font=dict(size=16)))
     return fig

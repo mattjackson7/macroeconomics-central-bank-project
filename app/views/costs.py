@@ -3,22 +3,35 @@
 import streamlit as st
 
 from core import outputs
+from ui import charts
 from ui import components as ui
 
-c = outputs.tradeoffs()
+c = outputs.costs()
 
 ui.header(6, "What does it cost?",
           "Acting decisively has side effects: much more bond buying in a crisis, and higher government "
           "borrowing costs.")
 
 ui.stats([
-    (f"{c['qe_ours']:.0f}%", "Peak bond holdings (QE) / GDP", f"Our rule, 1996–2026 replay. Fed's actual peak: "
-     f"{c['qe_history']:.0f}%", "ours"),
-    (f"{c['debt_ours']:.0f}%", "Public debt / GDP in 2026", f"Our rule, 1996–2026 replay. Actual: "
-     f"{c['debt_history']:.0f}%", "ours"),
+    (f"{c['qe_ours']:.0f}%", "Peak bond holdings (QE) / GDP", f"Our rule. The Fed's actual peak: {c['qe_history']:.0f}%",
+     "ours"),
+    (f"{c['debt_ours']:.0f}%", "Public debt / GDP in 2026", f"Our rule. Taylor rule: {c['debt_taylor']:.0f}%. "
+     f"Actual: {c['debt_history']:.0f}%", "ours"),
 ])
 
-left, right = st.columns(2, gap="large")
+with st.container(key="chart"):
+    view = st.segmented_control("Show", ["Bond holdings (QE)", "Public debt"], default="Bond holdings (QE)",
+                                key="cost_view", label_visibility="collapsed")
+    col, title = ("debt", "Public debt (% of GDP)") if view == "Public debt" else \
+                 ("qe", "Bonds bought to push rates below zero (% of GDP)")
+    f = c[col].dropna(how="all")
+    fig = charts.chart([charts.Panel(title, {k: f[k].to_numpy() for k in ("ours", "taylor", "history")}, suffix="%",
+                                     decimals=0)],
+                       f.index, height=480, tips=True, frame_ms=45, labels=[f"{d:%Y} Q{d.quarter}" for d in f.index],
+                       shades=outputs.replay("1996–2026")["shades"])
+    st.plotly_chart(fig, config=charts.PLOT_CONFIG, key=f"cost_{col}")
+
+left, right = st.columns(2, gap="medium")
 with left:
     ui.html("""<div class="list"><h3>Model limitations</h3><ul>
 <li>No explicit expectations channel: today's inflation stands in for expected inflation</li>
@@ -33,8 +46,8 @@ with right:
 ui.callout("A policy benchmark, not a replacement: a systematic rule can guide and check the Fed's judgement.")
 
 ui.explain(
-    ["QE: when the rule wants rates below zero, it buys bonds instead. Its decisive response in 2008 and "
-     "2020 means far more bond buying than the Fed actually did.",
+    ["QE: when a rule wants rates below zero, it buys bonds instead. Both rules respond to 2008 and 2020 far "
+     "more forcefully than the Fed did, so they buy far more bonds.",
      "Debt: both rules keep rates higher on average than the Fed did, so interest costs, and debt, grow faster."],
     [("Why is debt so much higher than history?",
       f"Mostly because of the replay, not our rule: the Taylor rule ends at {c['debt_taylor']:.0f}%. Both rules "

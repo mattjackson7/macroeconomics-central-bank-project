@@ -1,76 +1,73 @@
-"""Step 4: replay history with each rule in charge (the deck's slides 10 and 11)."""
+"""Step 4: replay history with each rule in charge (the deck's slides 10 and 11), and explore it."""
 
-import pandas as pd
 import streamlit as st
 
 from core import outputs
 from ui import charts
 from ui import components as ui
 
-PERIODS = ["1996–2026", "Great Inflation, 1965–85"]
-period = st.session_state.get("period") or PERIODS[0]
+METRICS = {"Total miss": "miss", "Inflation": "infl", "Unemployment": "unrate", "Interest rate": "rate"}
+period = st.session_state.get("period") or "1996–2026"
+priority = st.session_state.get("priority") or "Balanced"
+metric = st.session_state.get("metric") or "Total miss"
+r = outputs.replay(period, outputs.PRIORITIES[priority])
+end = r["miss"].iloc[-1]
+span = period.split(", ")[-1]
 
-if period == PERIODS[0]:
-    r = outputs.track_record()
-    end = r.iloc[-1]
-    ui.header(4, "Would our rule have beaten the Fed?",
-              f"Replaying 1996–2026 with the same shocks, our rule's total miss is "
-              f"<b>{1 - end['ours'] / end['taylor']:.0%} smaller</b> than the Taylor rule's, and "
-              f"{1 - end['ours'] / end['history']:.0%} smaller than what actually happened.")
+if period == "1996–2026":
+    takeaway = (f"Replaying 1996–2026 with the same shocks, our rule's total miss is <b>{1 - end['ours'] / end['taylor']:.0%} "
+                f"smaller</b> than the Taylor rule's and {1 - end['ours'] / end['history']:.0%} smaller than what "
+                "actually happened.")
 else:
-    g = outputs.great_inflation()
-    ui.header(4, "Would our rule have beaten the Fed?",
-              f"Facing only the two oil shocks, inflation peaks at <b>{g['peak']['ours']:.1f}%</b> under our rule, "
-              f"not the {g['peak']['history']:.1f}% that actually happened. Its total miss is "
-              f"{1 - g['miss']['ours'] / g['miss']['taylor']:.0%} smaller than the Taylor rule's.")
+    peak = r["infl"].max()
+    takeaway = (f"Facing only the two oil shocks, inflation peaks at <b>{peak['ours']:.1f}%</b> under our rule, not "
+                f"the {peak['history']:.1f}% that actually happened. Its total miss is "
+                f"{1 - end['ours'] / end['taylor']:.0%} smaller than the Taylor rule's.")
+ui.header(4, "Would our rule have beaten the Fed?", takeaway)
 
-st.segmented_control("Period", PERIODS, default=PERIODS[0], key="period")
+with st.container(key="controls"):
+    a, b, c = st.columns([2.3, 2.6, 3.4])
+    with a:
+        st.segmented_control("Period", list(outputs.PERIODS), default="1996–2026", key="period")
+    with b:
+        st.segmented_control("How much jobs count in the score", list(outputs.PRIORITIES), default="Balanced",
+                             key="priority", help="Weight on unemployment misses relative to inflation misses: "
+                             "0.25, 1 or 4. The slides use Balanced.")
+    with c:
+        st.segmented_control("Show", list(METRICS), default="Total miss", key="metric")
 
-if period == PERIODS[0]:
-    ui.stats([(f"{end['ours']:,.0f}", f"{ui.swatch('ours')}Our rule", "Total miss, 1996–2026", "ours"),
-              (f"{end['taylor']:,.0f}", f"{ui.swatch('taylor')}Taylor rule", "Total miss, 1996–2026", ""),
-              (f"{end['history']:,.0f}", f"{ui.swatch('history')}History", "What actually happened", "")])
+ui.stats([(f"{end['ours']:,.0f}", f"{ui.swatch('ours')}Our rule", f"Total miss, {span}", "ours"),
+          (f"{end['taylor']:,.0f}", f"{ui.swatch('taylor')}Taylor rule", f"Total miss, {span}", ""),
+          (f"{end['history']:,.0f}", f"{ui.swatch('history')}History", "What actually happened", "")])
+
+col = METRICS[metric]
+f = r[col].dropna(how="all")
+refs = {"infl": (2.0, "2% target"),
+        "unrate": (float(r["u_star"].iloc[-1]), f"Natural rate, {r['u_star'].index[-1].year}")}
+titles = {"miss": "Running total of the dual-mandate miss", "infl": "Core PCE inflation",
+          "unrate": "Unemployment rate", "rate": "Interest rate (history: federal funds rate)"}
+with st.container(key="chart"):
     fig = charts.chart(
-        [charts.Panel("Running total of the dual-mandate miss", {k: r[k].to_numpy() for k in ("ours", "taylor", "history")},
-                      decimals=0)],
-        r.index, height=460, tips=True, frame_ms=45,
-        shades=[(pd.Timestamp("2008-07-01"), pd.Timestamp("2009-04-01"), "2008–09 crisis"),
-                (pd.Timestamp("2020-01-01"), pd.Timestamp("2022-10-01"), "Pandemic and supply shock")])
-    st.plotly_chart(fig, config=charts.PLOT_CONFIG, key="since1996")
-    ui.explain(
-        ["The line adds up, quarter by quarter, how far inflation and unemployment were from target. "
-         "Flatter is better. It jumps during the crises.",
-         "We replay 1996–2026 with only the shocks the Fed did not cause: the 2008 financial crisis, the "
-         "pandemic and the 2021–22 supply shock. Each rule then sets rates every quarter.",
-         "The economy was estimated on 1960–77 data, so this whole test is out of sample."],
-        [("Why does History beat the Taylor rule?",
-          "The real Fed used judgement beyond any formula. The Taylor rule is a fixed formula fitted to how the "
-          "Fed behaved, so it cannot adapt to unusual shocks."),
-         ("Does your rule win in every period?",
-          "Not in every test. In a separate replay that restarts in 2019 from actual data, our rule does worse "
-          "than both over 2019–26: it treats today's inflation as expected inflation, so it raised rates hard "
-          "into a supply shock. Using survey or market inflation expectations is the clearest next step.")],
-    )
-else:
-    ui.stats([(f"{g['miss']['ours']:,.0f}", f"{ui.swatch('ours')}Our rule", "Total miss, 1965–85", "ours"),
-              (f"{g['miss']['taylor']:,.0f}", f"{ui.swatch('taylor')}Taylor rule", "Total miss, 1965–85", ""),
-              (f"{g['miss']['history']:,.0f}", f"{ui.swatch('history')}History", "What actually happened", "")])
-    f = g["infl"]
-    fig = charts.chart(
-        [charts.Panel("Core PCE inflation", {k: f[k].to_numpy() for k in ("ours", "taylor", "history")},
-                      ref=(2.0, "2% target"), suffix="%")],
-        f.index, height=460, frame_ms=45,
-        shades=[(pd.Timestamp("1973-10-01"), pd.Timestamp("1974-10-01"), "OPEC embargo"),
-                (pd.Timestamp("1979-04-01"), pd.Timestamp("1980-04-01"), "Iranian revolution")])
-    st.plotly_chart(fig, config=charts.PLOT_CONFIG, key="great_inflation")
-    ui.explain(
-        ["Both rules face only the two oil shocks, so the oil shocks are the only thing pushing inflation up.",
-         "Both rules keep the peak far below history. Before 1973 our rule holds inflation at 2% while the "
-         "Taylor rule lets it drift up to 5%, and after each shock ours brings it down faster.",
-         "Oil shocks are the hardest case: inflation rises while the economy weakens, so the two goals pull "
-         "in opposite directions."],
-        [("Why is history so much worse?",
-          "In the 1970s the Fed let real interest rates fall as inflation rose, and inflation expectations came "
-          "unanchored. Both rules raise rates more than one-for-one with inflation.")],
-    )
+        [charts.Panel(titles[col], {k: f[k].to_numpy() for k in ("ours", "taylor", "history")},
+                      ref=refs.get(col), suffix="" if col == "miss" else "%", decimals=0 if col == "miss" else 1)],
+        f.index, height=520, tips=col == "miss", frame_ms=45, shades=r["shades"],
+        labels=[f"{d:%Y} Q{d.quarter}" for d in f.index])
+    st.plotly_chart(fig, config=charts.PLOT_CONFIG, key=f"replay_{period}_{priority}_{col}")
+
+ui.explain(
+    ["Total miss adds up, quarter by quarter, how far inflation and unemployment were from target. "
+     "Flatter is better; it jumps in the shaded crises.",
+     "Each rule faces only shocks the Fed did not cause (1996–2026: the 2008 crisis, the pandemic and the "
+     "2021–22 supply shock; 1965–85: the two oil shocks) and sets rates every quarter.",
+     "Switch 'Show' to see why: the interest rate each rule chose, and what happened to inflation and jobs.",
+     "Our rule wins under every weighting. The economy was estimated on 1960–77 data, so 1996–2026 is "
+     "fully out of sample."],
+    [("Why does History beat the Taylor rule?",
+      "The real Fed used judgement beyond any formula. The Taylor rule is a fixed formula fitted to how the "
+      "Fed behaved, so it can't adapt to unusual shocks."),
+     ("Does your rule win in every test?",
+      "No. In a separate replay that restarts in 2019 from actual data, our rule does worse than both over "
+      "2019–26: it treats today's inflation as expected inflation, so it raised rates hard into a supply "
+      "shock. Using survey or market inflation expectations is the clearest next step.")],
+)
 ui.pager(4)

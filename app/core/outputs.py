@@ -2,14 +2,14 @@
 
 One function per step of the walkthrough, in order:
 
-    today()          step 1  today's rate: our rule, the estimated Taylor rule and the Fed
-    spring()         step 2  one shock, nothing else (slides 8 and 13)
-    simulate()       step 3  a shock of your choice, both rules     <- models/scenario.py
-    track_record()   step 4  1996-2026 and the Great Inflation      <- models/backtest.py (slides 10-11)
-    stress_tests()   step 5  13 robustness checks                   <- models/robustness.py (slide 14)
-    tradeoffs()      step 6  QE and debt costs                      <- models/backtest.py (slide 15)
+    today()          step 1  today's rate (or any what-if inputs): our rule, the Taylor rule, the Fed
+    spring()         step 2  one shock, nothing else, at any speed of return     (slides 8 and 13)
+    simulate()       step 3  any mix of shocks, both rules                        <- models/scenario.py
+    replay()         step 4  1996-2026 and the Great Inflation                    <- models/backtest.py
+    stress_tests()   step 5  13 robustness checks                                 <- models/robustness.py
+    costs()          step 6  QE and debt paths                                    <- models/backtest.py
 
-The slide deck uses the same files, so the dashboard and the slides show the same numbers.
+The slide deck uses the same files, so at the default settings the dashboard shows the slides' numbers.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,8 +28,11 @@ CLEAN = ROOT / "data" / "clean" / "quarterly.csv"
 sys.path.insert(0, str(ROOT / "models"))
 
 import scenario as sc  # noqa: E402  (models/ is on the path from here on)
+from sho_rule import gains, lam_max  # noqa: E402
 
 PI_STAR = 2.0
+# How much the score counts unemployment misses relative to inflation misses (omega), as in the backtests
+PRIORITIES = {"Inflation first": 0.25, "Balanced": 1.0, "Jobs first": 4.0}
 
 
 def _csv(name: str, **kw) -> pd.DataFrame:
@@ -38,9 +40,9 @@ def _csv(name: str, **kw) -> pd.DataFrame:
     return pd.read_csv(OUTPUT_DIR / name, **kw)
 
 
-def _loss(x: pd.Series, n: pd.Series) -> pd.Series:
-    """Takes inflation and unemployment gaps. Returns the running total of the dual-mandate miss x² + n²."""
-    return (x ** 2 + n ** 2).cumsum()
+def _loss(x: pd.Series, n: pd.Series, omega: float = 1.0) -> pd.Series:
+    """Takes inflation and unemployment gaps and omega. Returns the running total of x² + omega·n²."""
+    return (x ** 2 + omega * n ** 2).cumsum()
 
 
 @lru_cache(maxsize=None)
@@ -66,36 +68,36 @@ def rule() -> dict:
 
 # ---- Step 1: today -------------------------------------------------------------------------------
 
-def today() -> dict:
-    """Today's rate under our rule, built up in the deck's formula i = r* + π + φπ·x − φn·n.
+def today(infl: float | None = None, unrate: float | None = None) -> dict:
+    """Our rule's rate, built up in the deck's formula i = r* + π + φπ·x − φn·n.
 
-    Takes nothing. Returns dict: as_of, infl, unrate, u_star, fed, ours, taylor (estimated rule, next
-    quarter: it closes 10% of the gap each quarter), parts [(label, value, why)] that add up to ours,
-    and above_since (first quarter of the current run of inflation above 2%).
+    Takes inflation and unemployment (%); None means the latest data. Returns dict: as_of, infl, unrate,
+    u_star, fed, ours, taylor (estimated rule, next quarter; it closes 10% of the gap each quarter), parts
+    [(label, value, why)] that add up to ours, above_since (first quarter of the current run of
+    inflation above 2%) and data (the latest inflation and unemployment).
     """
     cal, p = calibration(), rule()
     q = quarterly()
-    infl, x, n = PI_STAR + cal["x"], cal["x"], cal["n"]
-    push_infl = p["ours"]["phi_pi"] * x
-    push_jobs = -p["ours"]["phi_n"] * n
-    t = p["taylor"]
-    y_gap = float(q["y_gap"].dropna().loc[:cal["quarter"]].iloc[-1])
+    data_infl, data_un = PI_STAR + cal["x"], cal["u_star"] + cal["n"]
+    infl = data_infl if infl is None else infl
+    unrate = data_un if unrate is None else unrate
+    x, n = infl - PI_STAR, unrate - cal["u_star"]
+    t, o = p["taylor"], p["ours"]
+    # Okun's law moves the output gap with unemployment, so what-if inputs move the Taylor rule too
+    y_gap = float(q["y_gap"].dropna().loc[:cal["quarter"]].iloc[-1]) - o["theta"] * (n - cal["n"])
     taylor = t["intercept"] + t["rho"] * cal["rate"] + t["gamma_pi"] * x + t["gamma_y"] * y_gap
-    unrate = cal["u_star"] + n
     hist = q["infl"].dropna().loc[:cal["quarter"]]
     at_or_below = hist[hist <= PI_STAR]
     above_since = hist[hist.index > at_or_below.index[-1]].index[0] if len(at_or_below) else hist.index[0]
     parts = [
         ("Neutral rate", cal["rstar"], "where rates sit when the economy is balanced"),
-        ("Inflation now", infl, "keeps the real rate from falling as prices rise"),
-        ("Inflation too high" if x >= 0 else "Inflation too low", push_infl,
-         f"{abs(x):.1f} pts {'above' if x >= 0 else 'below'} the 2% target"),
-        ("Jobs market tight" if n < 0 else "Jobs market weak", push_jobs,
-         f"unemployment {abs(n):.1f} pts {'below' if n < 0 else 'above'} its natural rate"),
+        ("Inflation", infl, "keeps the real rate steady as prices rise"),
+        ("Inflation gap", o["phi_pi"] * x, f"0.90 × {x:+.1f} pts vs the 2% target"),
+        ("Jobs gap", -o["phi_n"] * n, f"−2.33 × {n:+.1f} pts vs the natural rate"),
     ]
     return {"as_of": cal["quarter"], "infl": infl, "unrate": unrate, "u_star": cal["u_star"],
             "fed": cal["rate"], "ours": sum(v for _, v, _ in parts), "taylor": max(0.0, taylor),
-            "parts": parts, "above_since": above_since}
+            "parts": parts, "above_since": above_since, "data": (data_infl, data_un)}
 
 
 # ---- Step 2: one shock, nothing else ---------------------------------------------------------------
@@ -103,16 +105,30 @@ def today() -> dict:
 SPRING_QUARTERS = 60
 
 
-def spring(shock: str) -> dict[str, pd.DataFrame]:
+def our_lambda() -> float:
+    """Takes nothing. Returns our rule's chosen speed: the share of a gap left after each quarter."""
+    return rule()["ours"]["lam"]
+
+
+def max_lambda() -> float:
+    """Takes nothing. Returns the slowest speed the rule's design allows."""
+    o = rule()["ours"]
+    return lam_max(o["rho"], o["design_alpha"])
+
+
+def spring(shock: str, lam: float | None = None) -> dict:
     """One 1-point shock and nothing else, in the model economy (the deck's slides 8 and 13).
 
     Takes "inflation" (inflation starts 1 point above target) or "unemployment" (1 point above its
-    natural rate). Returns {"ours", "taylor"}: frames by quarter with x, n and i (rate vs neutral).
-    Same recursion as report/plot_explainer.py.
+    natural rate), and our rule's speed lam (None: the chosen one). Returns {"ours", "taylor"}: frames
+    by quarter with x, n and i (rate vs neutral), plus "gains" (phi_pi, phi_n). Same recursion as
+    report/plot_explainer.py.
     """
     p = rule()
     o, t = p["ours"], p["taylor"]
-    out = {}
+    lam = o["lam"] if lam is None else lam
+    phi_pi, phi_n = gains(lam, o["h"], o["g"], o["rho"], o["design_alpha"])
+    out = {"gains": (phi_pi, phi_n)}
     for name in ("ours", "taylor"):
         x, n = (1.0, 0.0) if shock == "inflation" else (0.0, 1.0)
         prev, rows = 0.0, []
@@ -120,7 +136,7 @@ def spring(shock: str) -> dict[str, pd.DataFrame]:
             if name == "taylor":
                 i = t["rho"] * prev + t["gamma_pi"] * x - t["gamma_y"] * o["theta"] * n
             else:
-                i = x + o["phi_pi"] * x - o["phi_n"] * n
+                i = x + phi_pi * x - phi_n * n
             rows.append({"x": x, "n": n, "i": i})
             x, n, prev = o["design_alpha"] * x - o["h"] * n, o["rho"] * n + o["g"] * (i - x), i
         out[name] = pd.DataFrame(rows)
@@ -130,68 +146,75 @@ def spring(shock: str) -> dict[str, pd.DataFrame]:
 # ---- Step 3: shock simulator ---------------------------------------------------------------------------
 
 SIM_QUARTERS = 40
-SIZES = {"Small": 0.5, "Medium": 1.0, "Large": 2.0}
-# key in scenario.SHOCKS: button label, one plain sentence
+# key in scenario.SHOCKS: (button label, one plain sentence, what the size slider measures)
 SHOCKS = {
-    "energy": ("Oil price spike", "Energy prices jump. Inflation rises and the economy slows at the same time."),
-    "demand": ("Recession", "People and firms stop spending. Unemployment rises and inflation falls."),
-    "financial": ("Financial panic", "Credit freezes, as in 2008. Firms lay off workers; investors rush to the dollar."),
-    "tariff": ("Tariffs", "Import taxes push prices up for over a year."),
-    "treasury": ("Bond market scare", "Investors demand more to hold U.S. debt, so long-term borrowing costs jump."),
+    "energy": ("Oil price spike", "Energy prices jump: inflation rises while the economy slows.",
+               "Inflation push (pts)"),
+    "demand": ("Recession", "People and firms stop spending: unemployment rises, inflation falls.",
+               "Unemployment push (pts)"),
+    "financial": ("Financial panic", "Credit freezes and investors rush to the dollar. 2008 was a 3.",
+                  "Severity (2008 = 3)"),
+    "tariff": ("Tariffs", "Import taxes push prices up and strengthen the dollar.", "Inflation push (pts)"),
+    "treasury": ("Bond market scare", "Investors demand more to hold U.S. debt; long-term rates jump.",
+                 "Extra yield demanded (pts)"),
 }
+# Crises to replay: {shock: (size, quarters)}, as in scenario.PRESETS
+CRISES = {"2008 crisis": "2008-like", "2020 pandemic": "2020-like", "2022 inflation": "2022-like"}
 
 
-def simulate(kind: str, size: str) -> dict[str, pd.DataFrame]:
-    """One shock hitting a calm economy (inflation at 2%, unemployment at its natural rate).
+@lru_cache(maxsize=256)
+def simulate(shocks: tuple[tuple[str, float, int, int], ...], start: str = "calm",
+             gradual: bool = False) -> dict[str, pd.DataFrame]:
+    """Any mix of shocks, under both rules.
 
-    Takes a key of SHOCKS and a key of SIZES. Returns {"ours", "taylor"}: scenario.run() frames over
-    SIM_QUARTERS, with the rule moving in one step each quarter, as in the backtests behind the deck.
+    Takes shocks ((kind, size, quarters it lasts, quarter it starts), ...), start ("calm": inflation at
+    2% and unemployment at its natural rate; "today": the latest data) and gradual (rates move at most
+    50bp per meeting; off, as in the backtests behind the deck). Returns {"ours", "taylor"}:
+    scenario.run() frames over SIM_QUARTERS.
     """
-    spec = sc.SHOCKS[kind]
-    shock = sc.Shock(kind, spec["size"] * SIZES[size], spec["quarters"], 1)
-    s = sc.Settings(gradual=False, from_today=False, horizon=SIM_QUARTERS, shocks=(shock,))
+    s = sc.Settings(gradual=gradual, from_today=start == "today", horizon=SIM_QUARTERS,
+                    shocks=tuple(sc.Shock(k, size, q, st) for k, size, q, st in shocks if size > 0))
     return sc.compare(calibration(), s)
+
+
+def crisis(name: str) -> list[tuple[str, float, int, int]]:
+    """Takes a key of CRISES. Returns its shocks as [(kind, size, quarters, start)]."""
+    return [(k, size, q, 1) for k, (size, q) in sc.PRESETS[CRISES[name]].items()]
 
 
 # ---- Step 4: track record --------------------------------------------------------------------------------
 
-def track_record() -> pd.DataFrame:
-    """1996-2026 replay facing the same shocks (deck slide 10).
+PERIODS = {
+    "1996–2026": dict(rules="backtest_since1996_events.csv", history="backtest_since1996_history.csv",
+                      shades=[("2008-07-01", "2009-04-01", "2008–09 crisis"),
+                              ("2020-01-01", "2022-10-01", "Pandemic and supply shock")]),
+    "Great Inflation, 1965–85": dict(rules="backtest_1970s_oil.csv", history="backtest_1970s_history.csv",
+                                     shades=[("1973-10-01", "1974-10-01", "OPEC embargo"),
+                                             ("1979-04-01", "1980-04-01", "Iranian revolution")]),
+}
 
-    Takes nothing. Returns DataFrame by date: running total miss for ours, taylor and history.
+
+def replay(period: str, omega: float = 1.0) -> dict:
+    """History replayed with each rule in charge, facing only shocks the Fed did not cause.
+
+    Takes a key of PERIODS and omega. Returns dict of DataFrames by date with columns ours, taylor,
+    history: "miss" (running total of x² + omega·n²), "infl", "unrate", "rate"; and "shades".
     """
-    e = _csv("backtest_since1996_events.csv", parse_dates=["date"])
-    h = _csv("backtest_since1996_history.csv", parse_dates=["date"]).set_index("date")
-    out = {name: _loss(g["x"], g["n"]).set_axis(g["date"]) for name, g in e.groupby("policy")}
-    out["history"] = _loss(h["infl"] - PI_STAR, h["unrate"] - h["u_star"])
-    return pd.DataFrame({"ours": out["sho"], "taylor": out["taylor"], "history": out["history"]})
-
-
-def great_inflation() -> dict:
-    """1965-85 facing only the two oil shocks (deck slide 11).
-
-    Takes nothing. Returns dict: infl (DataFrame by date: ours, taylor, history), miss {name: total},
-    peak {name: peak inflation}.
-    """
-    o = _csv("backtest_1970s_oil.csv", parse_dates=["date"])
-    h = _csv("backtest_1970s_history.csv", parse_dates=["date"]).set_index("date")
-    rules = {name: g.set_index("date") for name, g in o.groupby("policy")}
-    infl = pd.DataFrame({"ours": rules["sho"]["infl"], "taylor": rules["taylor"]["infl"], "history": h["infl"]})
-    miss = {"ours": _loss(rules["sho"]["x"], rules["sho"]["n"]).iloc[-1],
-            "taylor": _loss(rules["taylor"]["x"], rules["taylor"]["n"]).iloc[-1],
-            "history": _loss(h["infl"] - PI_STAR, h["unrate"] - h["u_star"]).iloc[-1]}
-    return {"infl": infl, "miss": miss, "peak": infl.max().to_dict()}
-
-
-def since1996_stats() -> pd.DataFrame:
-    """Takes nothing. Returns the deck's slide-10 table: rows of (label, taylor, ours)."""
-    s = _csv("backtest_scores.csv").query("event == 'since1996' and shocks == 'events'").set_index("policy")
-    rows = [("Average loss (equal weights)", "loss_w1.0", "{:.2f}"),
-            ("Typical inflation miss (pts)", "infl_rms", "{:.2f}"),
-            ("Typical unemployment miss (pts)", "ugap_rms", "{:.2f}"),
-            ("Quarters stuck at zero rates", "quarters_at_zlb", "{:.0f}")]
-    return pd.DataFrame([(label, fmt.format(s.at["taylor", col]), fmt.format(s.at["sho", col]))
-                         for label, col, fmt in rows], columns=["label", "taylor", "ours"])
+    spec = PERIODS[period]
+    r = _csv(spec["rules"], parse_dates=["date"])
+    h = _csv(spec["history"], parse_dates=["date"]).set_index("date")
+    rules = {name: g.set_index("date") for name, g in r.groupby("policy")}
+    ours, taylor = rules["sho"], rules["taylor"]
+    out = {
+        "miss": pd.DataFrame({"ours": _loss(ours["x"], ours["n"], omega), "taylor": _loss(taylor["x"], taylor["n"], omega),
+                              "history": _loss(h["infl"] - PI_STAR, h["unrate"] - h["u_star"], omega)}),
+        "infl": pd.DataFrame({"ours": ours["infl"], "taylor": taylor["infl"], "history": h["infl"]}),
+        "unrate": pd.DataFrame({"ours": ours["unrate"], "taylor": taylor["unrate"], "history": h["unrate"]}),
+        "rate": pd.DataFrame({"ours": ours["rate"], "taylor": taylor["rate"], "history": h["fedfunds"]}),
+        "u_star": h["u_star"],
+        "shades": [(pd.Timestamp(a), pd.Timestamp(b), label) for a, b, label in spec["shades"]],
+    }
+    return out
 
 
 # ---- Step 5: stress tests ----------------------------------------------------------------------------------
@@ -207,22 +230,37 @@ DECK_ROWS = {
 }
 
 
-def stress_tests() -> pd.DataFrame:
-    """Takes nothing. Returns DataFrame: label, taylor, ours (equal-weight loss), wins, on_slide."""
+def stress_tests(omega: float = 1.0) -> pd.DataFrame:
+    """Takes omega (0.25, 1 or 4). Returns DataFrame: label, taylor, ours (average loss), wins (at every
+    omega), on_slide, zlb_taylor, zlb_ours (quarters at zero rates)."""
     r = _csv("robustness.csv")
+    w = {0.25: "0.25", 1.0: "1.0", 4.0: "4.0"}[omega]
     return pd.DataFrame({
         "label": r["scenario"].map(DECK_ROWS).fillna(r["scenario"]),
-        "taylor": r["taylor_loss_w1.0"], "ours": r["sho_loss_w1.0"],
+        "taylor": r[f"taylor_loss_w{w}"], "ours": r[f"sho_loss_w{w}"],
         "wins": r["sho_better_all_weights"], "on_slide": r["scenario"].isin(DECK_ROWS),
+        "zlb_taylor": r["taylor_quarters_at_zlb"], "zlb_ours": r["sho_quarters_at_zlb"],
     })
 
 
-# ---- Step 6: trade-offs ----------------------------------------------------------------------------------
+# ---- Step 6: costs -----------------------------------------------------------------------------------------
 
-def tradeoffs() -> dict:
-    """Takes nothing. Returns dict: peak QE stock and 2026 debt (% of GDP): ours, Taylor (debt) and history (deck slide 15)."""
+def costs() -> dict:
+    """1996-2026 replay: bond holdings (QE) and public debt, % of GDP.
+
+    Takes nothing. Returns dict: "qe" and "debt" (DataFrames by date: ours, taylor, history) and the
+    deck's slide-15 numbers: qe_ours, qe_history (the Fed's actual peak), debt_ours, debt_taylor,
+    debt_history (actual, latest).
+    """
+    e = _csv("backtest_since1996_events.csv", parse_dates=["date"])
+    rules = {name: g.set_index("date") for name, g in e.groupby("policy")}
+    full = _csv("backtest_full.csv", parse_dates=["date"])
+    actual = full[(full["policy"] == "actual") & (full["date"] >= e["date"].min())].set_index("date")
     s = _csv("backtest_scores.csv").set_index(["event", "shocks", "policy"])
     ours = s.loc[("since1996", "events", "sho")]
-    return {"qe_ours": ours["peak_qe_gdp"], "qe_history": s.loc[("gfc", "all", "actual"), "peak_qe_gdp"],
+    frame = lambda col: pd.DataFrame({"ours": rules["sho"][col], "taylor": rules["taylor"][col],  # noqa: E731
+                                      "history": actual[col]})
+    return {"qe": frame("qe_gdp"), "debt": frame("debt_gdp"),
+            "qe_ours": ours["peak_qe_gdp"], "qe_history": s.loc[("gfc", "all", "actual"), "peak_qe_gdp"],
             "debt_ours": ours["end_debt_gdp"], "debt_taylor": s.loc[("since1996", "events", "taylor"), "end_debt_gdp"],
             "debt_history": s.loc[("covid_inflation", "all", "actual"), "end_debt_gdp"]}

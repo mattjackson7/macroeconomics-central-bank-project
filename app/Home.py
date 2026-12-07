@@ -18,9 +18,10 @@ active = next(i for i, p in enumerate(pages) if p.title == current.title)
 st.html(f"<style>{theme.CSS}{theme.active_step(active)}</style>")
 
 with st.container(key="topbar"):
-    cols = st.columns([1.7] + [1] * len(pages), vertical_alignment="center")
+    cols = st.columns([2] + [1] * len(pages), vertical_alignment="center", gap="small")
     with cols[0]:
-        ui.html('<div class="brand">AI Federal Reserve<small>A rule-based central bank · ECON 9503</small></div>')
+        ui.html(f'<div class="brand">{theme.LOGO}<div><div class="name">AI Fed</div>'
+                '<div class="tag">Rule-based policy simulator</div></div></div>')
     for i, (col, page) in enumerate(zip(cols[1:], pages)):
         with col, st.container(key=f"step_{i}"):
             st.page_link(page, label=page.title, icon=f":material/counter_{i + 1}:")
