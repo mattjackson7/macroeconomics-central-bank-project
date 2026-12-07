@@ -1,0 +1,46 @@
+{
+  "lags": 4,
+  "nobs": 164,
+  "sample": [
+    "2006-01-01",
+    "2019-12-01"
+  ],
+  "order": [
+    "infl",
+    "unrate",
+    "m2_growth",
+    "vix",
+    "fedfunds",
+    "log_assets",
+    "ten_year",
+    "log_dollar"
+  ],
+  "stable": true,
+  "min_root_modulus": 1.0125695134999106,
+  "band": 0.68,
+  "reps": 500,
+  "shock_sd": {
+    "infl": 0.10396779208572095,
+    "unrate": 0.13966958018991874,
+    "m2_growth": 0.44555541588824615,
+    "vix": 3.8683558400215823,
+    "fedfunds": 0.09307502150518197,
+    "log_assets": 3.735255584830225,
+    "ten_year": 0.17514662944496798,
+    "log_dollar": 1.1708110419289348
+  },
+  "scales": {
+    "policy": {
+      "variable": "fedfunds",
+      "size": 1.0
+    },
+    "stress": {
+      "variable": "vix",
+      "size": 10.0
+    },
+    "assets": {
+      "variable": "log_assets",
+      "size": 10.0
+    }
+  }
+}

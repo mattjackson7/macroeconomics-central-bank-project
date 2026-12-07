@@ -38,6 +38,8 @@ SPECS: dict[str, SeriesSpec] = {s.fred_id: s for s in [
     SeriesSpec("NFCI", "Chicago Fed National Financial Conditions Index", "Std. dev. from avg.", "Weekly", "FRB Chicago"),
     SeriesSpec("WALCL", "Federal Reserve total assets", "$ millions", "Weekly", "Federal Reserve Board"),
     SeriesSpec("GDPC1", "Real GDP", "Billions of chained 2017 $", "Quarterly", "BEA"),
+    SeriesSpec("SWPT", "Central bank liquidity swaps", "$ millions", "Weekly", "Federal Reserve Board"),
+    SeriesSpec("M2SL", "M2 money stock", "$ billions", "Monthly", "Federal Reserve Board"),
     SeriesSpec("MICH", "Michigan 1-year inflation expectations", "%", "Monthly", "University of Michigan"),
     # Not yet in data/raw/. Add "DFEDTARL"/"DFEDTARU" to SERIES in data/load_fred.py and the
     # dashboard will show the FOMC target range in place of the effective rate.

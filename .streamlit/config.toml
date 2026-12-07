@@ -6,3 +6,13 @@ enableXsrfProtection = false
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#ff7a1a"
+backgroundColor = "#111317"
+secondaryBackgroundColor = "#1d2127"
+textColor = "#eef0f2"
+borderColor = "#2a2e35"
+showWidgetBorder = true
+baseRadius = "small"

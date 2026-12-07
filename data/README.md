@@ -85,5 +85,7 @@ Model scripts write generated results to `data/output/`.
 | `sho_params.json` | Estimated SHO rule parameters |
 | `zlb_grid.csv` | Zero-lower-bound results over the tested parameter grid |
 | `zlb_min_r.csv` | Parameters minimizing modeled ZLB risk for each unemployment weight |
+| `open_economy_irf.csv` | Open-economy VAR responses by month (policy, stress and balance-sheet shocks) with 68% bands, and the theory check for the 10-year and the dollar (`models/open_economy.py`) |
+| `open_economy_meta.json` | Lags, sample, ordering and stability of the open-economy VAR |
 
 Generated files can be recreated by running the relevant model script from the repository root (for example, `python models/taylor.py` or `python models/compare.py`).

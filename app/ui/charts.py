@@ -1,6 +1,13 @@
-"""Chart builders. Each takes plain pandas data and returns a figure or an SVG string."""
+"""Plotly chart builders in the control-room style. Each takes plain pandas data and returns a figure.
+
+Conventions: lines are labelled at their right end (no legends); reference lines (2% target, natural
+rate, floor) are dashed grey; event marks are thin vertical rules with a label at the top; colours
+come only from ui.theme and keep their meaning (OURS, TAYLOR, FED, QE, SHOCK).
+"""
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -8,155 +15,169 @@ import plotly.graph_objects as go
 
 from ui import theme as t
 
-INFLATION_TARGET = 2.0
+PLOT_CONFIG = {"displayModeBar": False, "scrollZoom": False, "responsive": True}
 
 
-def policy_chart(inflation: pd.Series, policy_rate: pd.Series, start: pd.Timestamp,
-                 target_range: tuple[pd.Series, pd.Series] | None = None,
-                 rule_paths: list[tuple[str, pd.Series]] | None = None) -> go.Figure:
-    """Core PCE inflation against the policy rate, with the 2% target.
+@dataclass(frozen=True)
+class Line:
+    """One series: name (end label), data, colour, width, dash ("solid", "dot", "dash"), opacity."""
 
-    Takes: inflation and policy_rate (% by date), start (first date shown),
-           target_range (optional lower/upper FOMC limits, drawn as a band behind the rate),
-           rule_paths (optional (name, % by date) model paths, drawn dashed in gold).
-    Returns: a Plotly figure.
-    """
-    infl = inflation[inflation.index >= start]
-    rate = policy_rate[policy_rate.index >= start]
-    fig = go.Figure()
+    name: str
+    s: pd.Series
+    color: str
+    width: float = 2.2
+    dash: str = "solid"
+    opacity: float = 1.0
+    label: bool = True
 
-    if target_range is not None:
-        lo, hi = (s[s.index >= start] for s in target_range)
-        fig.add_trace(go.Scatter(x=hi.index, y=hi, line=dict(width=0, shape="hv"), hoverinfo="skip", showlegend=False))
-        fig.add_trace(go.Scatter(x=lo.index, y=lo, line=dict(width=0, shape="hv"), fill="tonexty",
-                                 fillcolor="rgba(127,166,216,0.10)", hoverinfo="skip", showlegend=False))
 
-    for name, path in rule_paths or []:
-        p = path[path.index >= start]
-        fig.add_trace(go.Scatter(x=p.index, y=p, name=name, line=dict(color=t.MODEL, width=1.4, dash="dot"),
-                                 hovertemplate="%{y:.2f}%"))
-
-    fig.add_trace(go.Scatter(x=rate.index, y=rate, name="Effective fed funds rate",
-                             line=dict(color=t.POLICY, width=1.8, shape="hv"),
-                             hovertemplate="Effective fed funds rate  <b>%{y:.2f}%</b><extra></extra>"))
-    fig.add_trace(go.Scatter(x=infl.index, y=infl, name="Core PCE inflation",
-                             line=dict(color=t.INFLATION, width=2.1),
-                             hovertemplate="Core PCE inflation  <b>%{y:.1f}%</b><extra></extra>"))
-
-    shown = [infl, rate] + [p[p.index >= start] for _, p in rule_paths or []]
-    lo_y = min(0.0, float(np.nanmin([s.min() for s in shown]))) - 0.15
-    hi_y = float(np.nanmax([s.max() for s in shown])) * 1.08 + 0.2
-    span_years = (infl.index[-1] - start).days / 365.25
-    height, m_top, m_bottom = 468, 12, 34
-    px_per_pt = (height - m_top - m_bottom) / (hi_y - lo_y)  # pixels per percentage point
-
-    # End-of-series value tags, pushed apart when they would overlap (tags are ~22px tall).
-    y_infl, y_rate = infl.iloc[-1], rate.iloc[-1]
-    overlap = 24 - abs(y_infl - y_rate) * px_per_pt
-    nudge = max(0.0, overlap / 2) * (1 if y_infl >= y_rate else -1)
-    ends = [(infl, t.INFLATION, f"{y_infl:.1f}%", nudge), (rate, t.POLICY, f"{y_rate:.2f}%", -nudge)]
-    for s, color, label, shift in ends:
-        filled = color == t.INFLATION
-        fig.add_trace(go.Scatter(x=[s.index[-1]], y=[s.iloc[-1]], mode="markers", hoverinfo="skip", showlegend=False,
-                                 marker=dict(size=7, color=color, line=dict(width=3, color="rgba(14,18,26,0.9)"))))
-        fig.add_annotation(x=s.index[-1], y=s.iloc[-1], text=f"<b>{label}</b>", showarrow=False, xanchor="left",
-                           xshift=10, yshift=shift, borderpad=4, bordercolor=color, borderwidth=1,
-                           bgcolor=color if filled else "rgba(14,18,26,0.92)",
-                           font=dict(size=12, color="#11151c" if filled else color, family=t.DISPLAY))
-
-    # 2% target label: at the right end, moved left of the value tags when one sits near the line.
-    near = min(abs(y_infl + nudge / px_per_pt - INFLATION_TARGET), abs(y_rate - nudge / px_per_pt - INFLATION_TARGET))
-    right = near * px_per_pt > 26
-    fig.add_hline(y=INFLATION_TARGET, line=dict(color="rgba(235,229,217,0.38)", width=1, dash="dash"))
-    fig.add_annotation(x=1, xref="paper", y=INFLATION_TARGET, yref="y", text="2% TARGET",
-                       showarrow=False, xanchor="right", yanchor="bottom", yshift=3, xshift=0 if right else -34,
-                       bgcolor="rgba(14,18,26,0.85)", borderpad=2,
-                       font=dict(size=10, color=t.MUTED, family=t.DISPLAY))
-
+def _base(fig: go.Figure, height: int, suffix: str = "%", dates: bool = True, x_title: str | None = None,
+          right: int = 96, decimals: int = 1) -> go.Figure:
     fig.update_layout(
-        height=height, margin=dict(l=46, r=62, t=m_top, b=m_bottom),
+        height=height, margin=dict(l=48, r=right, t=26, b=40 if x_title else 30),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=t.DISPLAY, color=t.MUTED, size=12),
-        showlegend=False, hovermode="x unified", legend=dict(traceorder="reversed"),
-        hoverlabel=dict(bgcolor="#151b25", bordercolor="rgba(255,255,255,0.12)",
-                        font=dict(family=t.DISPLAY, color=t.TEXT, size=12)),
-        xaxis=dict(showgrid=False, showline=True, linecolor="rgba(255,255,255,0.14)", ticks="outside",
-                   tickcolor="rgba(255,255,255,0.14)", ticklen=4, hoverformat="%b %Y",
-                   tickformat="%Y", nticks=12, tickangle=0, fixedrange=True,
-                   range=[start, max(infl.index[-1], rate.index[-1]) + pd.Timedelta(days=int(span_years * 4) + 20)],
-                   showspikes=True, spikecolor="rgba(235,229,217,0.28)", spikethickness=-1, spikedash="solid", spikemode="across"),
-        yaxis=dict(gridcolor="rgba(255,255,255,0.055)", zeroline=False, ticksuffix="%", tickformat=".1f",
-                   range=[lo_y, hi_y], fixedrange=True, nticks=8, side="left"),
+        font=dict(family=t.SANS, color=t.MUTED, size=12.5), showlegend=False, hovermode="x unified",
+        hoverlabel=dict(bgcolor=t.RAISED, bordercolor=t.RULE, font=dict(family=t.MONO, color=t.TEXT, size=12.5)),
+        xaxis=dict(showgrid=False, showline=True, linecolor=t.RULE, ticks="outside", tickcolor=t.RULE, ticklen=4,
+                   fixedrange=True, tickfont=dict(family=t.MONO, size=12),
+                   title=dict(text=x_title, font=dict(size=12.5, color=t.MUTED)) if x_title else None,
+                   showspikes=True, spikecolor=t.MUTED, spikethickness=-1, spikedash="solid", spikemode="across",
+                   **(dict(hoverformat="%b %Y") if dates else {})),
+        yaxis=dict(gridcolor=t.GRID, zeroline=False, ticksuffix=suffix, fixedrange=True, nticks=7,
+                   tickfont=dict(family=t.MONO, size=12), tickformat=f".{max(0, decimals - 1)}f"),
     )
     return fig
 
 
-def sparkline(series: pd.Series, uid: str) -> str:
-    """Takes a series and a unique id. Returns an HTML sparkline (inline SVG plus an end dot)."""
-    s = series.dropna()
-    if len(s) > 180:  # daily data: weekly closes are smoother and lighter
-        s = s.resample("W").last().dropna()
-    y = s.to_numpy(dtype=float)
-    lo, hi = float(y.min()), float(y.max())
-    pad = (hi - lo) * 0.08 or 1.0
-    lo, hi = lo - pad, hi + pad
-    w, h = 300.0, 46.0
-    xs = np.linspace(0, w, len(y))
-    ys = h - (y - lo) / (hi - lo) * h
-    pts = " ".join(f"{x:.1f},{v:.2f}" for x, v in zip(xs, ys))
-    top_pct = ys[-1] / h * 100
-    return f"""
-<div class="spark">
-  <svg viewBox="0 0 {w:.0f} {h:.0f}" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="g{uid}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="{t.INFLATION}" stop-opacity="0.13"/><stop offset="1" stop-color="{t.INFLATION}" stop-opacity="0"/>
-    </linearGradient></defs>
-    <polygon points="0,{h:.0f} {pts} {w:.0f},{h:.0f}" fill="url(#g{uid})"/>
-    <polyline points="{pts}" fill="none" stroke="{t.INFLATION}" stroke-opacity="0.82" stroke-width="1.3"
-      stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-  </svg>
-  <span class="dot" style="top:{top_pct:.1f}%"></span>
-</div>"""
+def _end_labels(fig: go.Figure, lines: list[Line], decimals: int, suffix: str, height: int) -> None:
+    """Writes each line's name and last value at its right end, nudging labels apart when they collide."""
+    ends = [(ln, ln.s.dropna()) for ln in lines if ln.label and len(ln.s.dropna())]
+    if not ends:
+        return
+    ys = [float(s.iloc[-1]) for _, s in ends]
+    lo = min(float(s.min()) for _, s in ends)
+    hi = max(float(s.max()) for _, s in ends)
+    px = (height - 60) / max(hi - lo, 1e-6)
+    order = sorted(range(len(ends)), key=lambda i: ys[i])
+    shifts, last = [0.0] * len(ends), None
+    for i in order:
+        y = ys[i] * px
+        if last is not None and y - last < 30:
+            shifts[i] = 30 - (y - last)
+            y = last + 30
+        last = y
+    for (ln, s), shift in zip(ends, shifts):
+        fig.add_annotation(x=s.index[-1], y=float(s.iloc[-1]), xanchor="left", xshift=8, yshift=shift, showarrow=False,
+                           align="left", text=f"<b>{float(s.iloc[-1]):.{decimals}f}{suffix}</b><br>{ln.name}",
+                           font=dict(family=t.SANS, size=12, color=ln.color))
 
 
-def lines(traces: list[tuple[str, pd.Series, str, str]], height: int = 360, suffix: str = "%",
-          target: float | None = None, windows: list[tuple[str, str]] | None = None,
-          x_title: str | None = None, decimals: int = 1) -> go.Figure:
-    """Several series on one axis, in the same style as policy_chart.
+def lines(series: list[Line], height: int = 360, suffix: str = "%", decimals: int = 1,
+          refs: list[tuple[float, str]] | None = None, windows: list[tuple] | None = None,
+          marks: list[tuple[str, str]] | None = None, x_title: str | None = None,
+          dates: bool = True, y_range: tuple[float, float] | None = None) -> go.Figure:
+    """Several series on one axis with end labels.
 
-    Takes: traces as (name, series, color, dash) with dash "solid", "dot" or "dash"; height in px;
-           suffix for the y ticks and hover ("%" or ""); target (optional dashed reference line, e.g. 2.0);
-           windows (optional (start, end) date pairs shaded behind the lines); x_title (optional, for a
-           non-date x axis); decimals shown on hover.
+    Takes: series (Line list), height, y suffix and decimals, refs [(y, label)] dashed reference lines,
+    windows [(start, end)] shaded shock periods, marks [(date, label)] event rules, x_title for a
+    non-date axis, dates (False for a numeric x), y_range to fix the axis.
     Returns: a Plotly figure.
     """
     fig = go.Figure()
-    for start, end in windows or []:
-        fig.add_vrect(x0=start, x1=end, fillcolor="rgba(255,255,255,0.045)", line_width=0, layer="below")
-    for name, s, color, dash in traces:
-        s = s.dropna()
-        fig.add_trace(go.Scatter(x=s.index, y=s, name=name,
-                                 line=dict(color=color, width=1.4 if dash == "dot" else 1.8, dash=dash),
-                                 hovertemplate=f"{name}  <b>%{{y:.{decimals}f}}{suffix}</b><extra></extra>"))
-    if target is not None:
-        fig.add_hline(y=target, line=dict(color="rgba(235,229,217,0.38)", width=1, dash="dash"))
-    dates = x_title is None
-    fig.update_layout(
-        height=height, margin=dict(l=46, r=24, t=12, b=40 if x_title else 34),
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=t.DISPLAY, color=t.MUTED, size=12),
-        showlegend=True, hovermode="x unified",
-        legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0, font=dict(size=11, color=t.MUTED),
-                    bgcolor="rgba(0,0,0,0)"),
-        hoverlabel=dict(bgcolor="#151b25", bordercolor="rgba(255,255,255,0.12)",
-                        font=dict(family=t.DISPLAY, color=t.TEXT, size=12)),
-        xaxis=dict(showgrid=False, showline=True, linecolor="rgba(255,255,255,0.14)", ticks="outside",
-                   tickcolor="rgba(255,255,255,0.14)", ticklen=4, tickangle=0, fixedrange=True,
-                   title=dict(text=x_title, font=dict(size=11)) if x_title else None,
-                   **(dict(hoverformat="%b %Y", tickformat="%Y", nticks=12) if dates else {}),
-                   showspikes=True, spikecolor="rgba(235,229,217,0.28)", spikethickness=-1, spikedash="solid",
-                   spikemode="across"),
-        yaxis=dict(gridcolor="rgba(255,255,255,0.055)", zeroline=False, ticksuffix=suffix, tickformat=".1f",
-                   fixedrange=True, nticks=8, side="left"),
-    )
+    for w in windows or []:
+        fig.add_vrect(x0=w[0], x1=w[1], fillcolor=t.SHOCK, opacity=0.09, line_width=0, layer="below")
+    for y, label in refs or []:
+        fig.add_hline(y=y, line=dict(color=t.TARGET, width=1, dash="dash"))
+        fig.add_annotation(x=0, xref="paper", y=y, text=label, showarrow=False, xanchor="left", yanchor="bottom",
+                           font=dict(size=11.5, color=t.MUTED))
+    for d, label in marks or []:
+        fig.add_vline(x=pd.Timestamp(d).value / 1e6 if dates else d, line=dict(color=t.MUTED, width=1, dash="dot"))
+        fig.add_annotation(x=pd.Timestamp(d) if dates else d, y=1, yref="paper", text=label, showarrow=False,
+                           xanchor="left", yanchor="bottom", xshift=3, font=dict(size=11.5, color=t.BODY))
+    for ln in series:
+        s = ln.s.dropna()
+        fig.add_trace(go.Scatter(x=s.index, y=s, name=ln.name, opacity=ln.opacity,
+                                 line=dict(color=ln.color, width=ln.width, dash=ln.dash),
+                                 hovertemplate=f"{ln.name}  <b>%{{y:.{decimals}f}}{suffix}</b><extra></extra>"))
+    _base(fig, height, suffix, dates, x_title, decimals=decimals)
+    _end_labels(fig, series, decimals, suffix, height)
+    if y_range:
+        fig.update_yaxes(range=list(y_range))
+    return fig
+
+
+def waterfall(pieces: list[tuple[str, float, str]], total: float, current: float, height: int = 330) -> go.Figure:
+    """How the recommended rate is built, piece by piece, against the current rate.
+
+    Takes: pieces [(label, points, detail)], total, current fed funds. Returns: a Plotly figure.
+    """
+    labels = [p[0] for p in pieces] + ["Our target"]
+    fig = go.Figure(go.Waterfall(
+        x=labels, y=[p[1] for p in pieces] + [total], measure=["relative"] * len(pieces) + ["total"],
+        text=[f"{p[1]:+.2f}" for p in pieces] + [f"{total:.2f}%"], textposition="outside",
+        textfont=dict(family=t.MONO, size=13, color=t.TEXT),
+        customdata=[p[2] for p in pieces] + ["sum of the pieces"],
+        hovertemplate="%{x}<br><b>%{y:.2f}</b>  %{customdata}<extra></extra>",
+        connector=dict(line=dict(color=t.RULE, width=1)),
+        increasing=dict(marker=dict(color=t.OURS)), decreasing=dict(marker=dict(color=t.QE)),
+        totals=dict(marker=dict(color=t.OURS, line=dict(color=t.TEXT, width=1.5))),
+    ))
+    fig.add_hline(y=current, line=dict(color=t.FED, width=1.5, dash="dash"))
+    fig.add_annotation(x=1, xref="paper", y=current, text=f"Fed today {current:.2f}%", showarrow=False, xanchor="right",
+                       yanchor="bottom", font=dict(size=12, color=t.FED, family=t.MONO))
+    _base(fig, height, "%", dates=False, right=16)
+    fig.update_layout(hovermode="closest")
+    fig.update_xaxes(showspikes=False, tickfont=dict(family=t.SANS, size=12.5, color=t.BODY))
+    fig.update_yaxes(range=[0, total * 1.18])
+    return fig
+
+
+def number_line(points: list[tuple[str, float, str, bool]], lo: float, hi: float, suffix: str = "%",
+                decimals: int = 2, height: int = 150, band: tuple[float, float, str] | None = None) -> go.Figure:
+    """Values as labelled dots on one axis, e.g. rates prescribed by each rule.
+
+    Takes: points [(label, value, colour, label_above)], axis limits, suffix, decimals, height, and an optional
+    band (lo, hi, label) drawn behind. Returns: a Plotly figure.
+    """
+    fig = go.Figure()
+    if band:
+        fig.add_shape(type="rect", x0=band[0], x1=band[1], y0=-0.35, y1=0.35, fillcolor=t.TAYLOR, opacity=0.14, line_width=0)
+        fig.add_annotation(x=(band[0] + band[1]) / 2, y=-0.42, text=band[2], showarrow=False, yanchor="top",
+                           font=dict(size=11.5, color=t.TAYLOR))
+    fig.add_shape(type="line", x0=lo, x1=hi, y0=0, y1=0, line=dict(color=t.RULE, width=2))
+    for label, v, color, above in points:
+        fig.add_trace(go.Scatter(x=[v], y=[0], mode="markers", marker=dict(size=15, color=color, line=dict(color=t.BG, width=2)),
+                                 hovertemplate=f"{label}  <b>{v:.{decimals}f}{suffix}</b><extra></extra>"))
+        fig.add_annotation(x=v, y=0, text=f"<b>{v:.{decimals}f}{suffix}</b><br>{label}", showarrow=False,
+                           yshift=26 if above else -28, yanchor="bottom" if above else "top",
+                           font=dict(size=12, color=color, family=t.SANS))
+    fig.update_layout(height=height, margin=dict(l=16, r=16, t=8, b=8), paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="rgba(0,0,0,0)", showlegend=False,
+                      hoverlabel=dict(bgcolor=t.RAISED, bordercolor=t.RULE, font=dict(family=t.MONO, color=t.TEXT)),
+                      xaxis=dict(range=[lo, hi], visible=True, showgrid=False, zeroline=False, fixedrange=True,
+                                 ticksuffix=suffix, tickfont=dict(family=t.MONO, size=11.5, color=t.MUTED), showline=False),
+                      yaxis=dict(range=[-1.25, 1.25], visible=False, fixedrange=True))
+    return fig
+
+
+def hbars(rows: list[tuple[str, dict[str, float]]], series: list[tuple[str, str, str]], height: int | None = None,
+          decimals: int = 0, x_title: str | None = None) -> go.Figure:
+    """Grouped horizontal bars, one group per row (e.g. one per history episode).
+
+    Takes: rows [(group label, {series key: value})], series [(key, name, colour)], height, decimals, x_title.
+    Returns: a Plotly figure.
+    """
+    fig = go.Figure()
+    groups = [r[0] for r in rows]
+    for key, name, color in reversed(series):
+        vals = [r[1].get(key, np.nan) for r in rows]
+        fig.add_trace(go.Bar(y=groups, x=vals, name=name, orientation="h", marker=dict(color=color),
+                             text=[f"{v:.{decimals}f}  {name}" for v in vals], textposition="outside",
+                             textfont=dict(family=t.MONO, size=12, color=color), cliponaxis=False,
+                             hovertemplate=f"{name}  <b>%{{x:.{decimals}f}}</b><extra></extra>"))
+    h = height or 70 + 92 * len(rows)
+    _base(fig, h, "", dates=False, x_title=x_title, right=150)
+    fig.update_layout(barmode="group", bargap=0.3, bargroupgap=0.08, hovermode="closest")
+    fig.update_yaxes(autorange="reversed", gridcolor="rgba(0,0,0,0)", tickfont=dict(family=t.SANS, size=13, color=t.TEXT))
+    fig.update_xaxes(showspikes=False, gridcolor=t.GRID, showgrid=True)
     return fig

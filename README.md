@@ -13,7 +13,13 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
 
 ## Project layout
 
-- `app/` Streamlit dashboard. `Home.py` is the entry page; add more pages in `app/pages/`.
+- `app/` Streamlit dashboard. `Home.py` is the entry page (top bar and tabs); pages are in `app/views/`:
+  Today's decision, Shock lab, Would we have beaten the Fed?, Debt & the dollar, How the bank works.
+  `app/core/outputs.py` is the only place model results enter the dashboard. `app/ui/theme.py` holds the colours
+  (each has one meaning: orange = our rule, green = Taylor rule, blue = actual Fed, violet = balance sheet, red = shocks).
+  The Shock lab's animation is a custom component in `app/components/shocklab/` (plain HTML/CSS/JS, no build step);
+  it only draws, and all numbers come from `models/scenario.py`.
+- `tests/` Checks on the scenario engine: `python tests/test_scenario.py`.
 - `models/` Policy rules and econometric models (Taylor rule, SHO rule, VAR, balance sheet rule, debt module).
 - `data/` Data loading and cleaning (FRED series).
 - `report/` Figures and text for the written report.
@@ -25,6 +31,12 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
 2. On the repo page click **Code**, then the **Codespaces** tab, then **Create codespace on main**.
 3. Wait for the editor to open. The dashboard preview should appear. If not, open the **Ports** tab and click the globe icon next to port 8501.
 4. Edit your own files. Saving a file refreshes the dashboard.
+
+## Presenting
+
+- Add `?present=1` to the dashboard URL for larger type on a projector.
+- Link straight to a Shock lab scenario with `?preset=2008-like` (also `2020-like`, `2022-like`, `Fiscal scare`),
+  e.g. `http://localhost:8501/lab?preset=2022-like`.
 
 ## Saving your work
 

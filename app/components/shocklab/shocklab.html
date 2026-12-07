@@ -1,0 +1,64 @@
+<div class="lab" tabindex="-1">
+  <aside class="controls">
+    <div class="sec">
+      <div class="sec-h">Start from a scenario</div>
+      <div class="chips" data-role="presets"></div>
+    </div>
+    <div class="sec">
+      <div class="sec-h">Or build your own shocks <button class="link" data-role="clear">Clear all</button></div>
+      <div data-role="cards"></div>
+    </div>
+    <div class="sec">
+      <div class="sec-h">The bank</div>
+      <div class="field"><span>Start from</span>
+        <div class="seg" data-role="start"><button data-v="today">Today's economy</button><button data-v="target">On target</button></div></div>
+      <div class="field"><span>Rate moves</span>
+        <div class="seg" data-role="gradual"><button data-v="1">Up to 50bp a meeting</button><button data-v="0">All at once</button></div></div>
+      <div class="field"><span>Priority</span>
+        <div class="seg" data-role="pref"></div></div>
+      <div class="field"><span>Primary balance <b class="num" data-role="pbv"></b></span>
+        <input type="range" min="-7" max="2" step="0.1" data-role="pb">
+        <small>Deficit before interest, % of GDP a year. Set by Congress, not the bank. CBO FY26 ≈ −2.9.</small></div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="stage-top">
+      <div class="clock"><span class="num" data-role="qlabel">—</span><small data-role="qsub"></small></div>
+      <div class="seg view" data-role="view"><button data-v="both">Both rules</button><button data-v="ours">Our bank</button><button data-v="taylor">Taylor rule</button></div>
+    </div>
+    <div class="stage-body">
+      <figure class="plane">
+        <svg data-role="plane" viewBox="0 0 460 460" role="img" aria-label="Inflation gap against unemployment gap over time"></svg>
+        <figcaption>Each dot is the economy one quarter at a time. The rings are equal-loss contours: the closer to the centre, the better the mandate is met.</figcaption>
+      </figure>
+      <div class="readout">
+        <table class="ro"><thead><tr><th></th><th class="c-ours">Our bank</th><th class="c-taylor">Taylor rule</th></tr></thead><tbody data-role="ro"></tbody></table>
+        <div class="race">
+          <div class="race-h">Mandate miss so far <small>Σ (inflation gap² + ω·unemployment gap²), lower is better</small></div>
+          <div class="race-row c-ours"><span>Our bank</span><div class="track"><i data-role="race-ours"></i></div><b class="num" data-role="race-ours-v"></b></div>
+          <div class="race-row c-taylor"><span>Taylor rule</span><div class="track"><i data-role="race-taylor"></i></div><b class="num" data-role="race-taylor-v"></b></div>
+        </div>
+      </div>
+    </div>
+    <div class="transport">
+      <button class="play" data-role="play" aria-label="Play">▶</button>
+      <button class="ghost" data-role="restart" aria-label="Restart">↺</button>
+      <div class="scrub"><div class="windows" data-role="windows"></div><input type="range" min="0" max="23" step="0.01" value="0" data-role="scrub" aria-label="Quarter"></div>
+      <div class="seg speed" data-role="speed"><button data-v="0.5">½×</button><button data-v="1">1×</button><button data-v="2">2×</button></div>
+    </div>
+  </section>
+
+  <section class="multiples" data-role="multiples"></section>
+
+  <section class="lower">
+    <div class="ticker-wrap">
+      <div class="sec-h">The bank's decisions, quarter by quarter <small data-role="ticker-who"></small></div>
+      <ol class="ticker" data-role="ticker"></ol>
+    </div>
+    <div class="summary">
+      <div class="sec-h">What happened</div>
+      <div data-role="summary"></div>
+    </div>
+  </section>
+</div>
