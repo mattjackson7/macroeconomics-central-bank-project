@@ -13,11 +13,11 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
 
 ## Project layout
 
-- `app/` Streamlit dashboard: a six-step walkthrough of why our rule beats the estimated Taylor rule.
-  `Home.py` draws the top bar; each step is one file in `app/views/` (today, spring, shocks, history, stress,
-  costs) with one main visual. `app/core/outputs.py` is the only place model results enter the dashboard, and it
-  reads the same `data/output/` files as the slides, so the numbers match. `app/ui/theme.py` holds the colours,
-  shared with the slides: orange = our rule, green = Taylor rule, grey = history.
+- `app/` Streamlit dashboard: a five-step walkthrough of why our rule beats the estimated Taylor rule.
+  `Home.py` draws the app bar; each step is one file in `app/views/` (today, why, shocks, history, robust).
+  `app/core/outputs.py` is the only place model results enter the dashboard, and it reads the same
+  `data/output/` files as the slides, so the numbers match. `app/ui/theme.py` holds the colours, shared with
+  the slides: orange = our rule, green = Taylor rule, grey = history.
 - `tests/` Checks on the scenario engine: `python tests/test_scenario.py`.
 - `models/` Policy rules and econometric models (Taylor rule, SHO rule, VAR, balance sheet rule, debt module).
 - `data/` Data loading and cleaning (FRED series).
@@ -33,21 +33,24 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
 
 ## Presenting
 
-Walk through the six steps in order with the **Next** button at the bottom of each one:
+Walk through the five steps with the **Next** button at the bottom of each one:
 
-1. **Today's call**: what our rule says now, built up as a sum. Drag the inflation and unemployment sliders.
-2. **How it works**: one shock, nothing else. Press **Play**; drag the speed slider to see why we chose 0.88.
-3. **Try a shock**: stack any of five shocks (size, length, timing), or replay 2008, 2020 or 2022. Start
-   from a calm economy or today's, and switch on a realistic 0.5-point-per-meeting pace.
-4. **Track record**: 1996–2026 and the Great Inflation (slides 10–11). Change how much jobs count, and
-   show inflation, unemployment or rates instead of the total miss.
-5. **Stress tests**: 13 of 13 (slide 14), at every weighting.
-6. **Trade-offs**: QE and debt paths, and limitations (slide 15).
+1. **Today**: the call our rule makes for the next meeting (RAISE, HOLD or CUT), the three rates on one scale, and the rule added up. Drag the inflation and unemployment inputs and the call changes.
+2. **Why it wins**: one shock, told in five moments. Click **Next** in the story card: the shock hits, the
+   first move, falling behind, overcorrecting, the score. Pick any of four shocks (inflation or
+   unemployment, too high or too low).
+3. **Try a shock**: pick a scenario (oil spike, recession, boom, 2008, 2020, 2022, bond scare) or move the
+   five shock sliders either way. Press **Play**. The decision log lists each rule's first eight calls; the
+   head-to-head table says where the difference comes from.
+4. **Track record**: 1996–2026 and the Great Inflation (slides 10–11). Change how much jobs count and what
+   to show; the table underneath compares all three on the slide-10 measures.
+5. **Robustness**: the 13 stress tests (slide 14), and costs and limits (slide 15).
 
-Every chart has **Play** and a timeline you can drag to any quarter.
+Every animated chart has **Play** and a timeline you can drag to any quarter. Each step has an **Explain this
+screen** box, closed by default, with talking points and answers to likely questions.
 
-Each step has an **Explain this screen** box, closed by default, with talking points and answers to likely
-questions.
+If the dashboard shows an error after you pull new code, stop the preview (Ctrl+C in its terminal) and run
+`streamlit run app/Home.py` again: Streamlit keeps old code in memory until it restarts.
 
 ## Saving your work
 

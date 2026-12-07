@@ -38,7 +38,7 @@ with st.container(key="controls"):
 
 ui.stats([(f"{end['ours']:,.0f}", f"{ui.swatch('ours')}Our rule", f"Total miss, {span}", "ours"),
           (f"{end['taylor']:,.0f}", f"{ui.swatch('taylor')}Taylor rule", f"Total miss, {span}", ""),
-          (f"{end['history']:,.0f}", f"{ui.swatch('history')}History", "What actually happened", "")])
+          (f"{end['history']:,.0f}", f"{ui.swatch('history')}History", "What actually happened", "")], compact=True)
 
 col = METRICS[metric]
 f = r[col].dropna(how="all")
@@ -50,16 +50,20 @@ with st.container(key="chart"):
     fig = charts.chart(
         [charts.Panel(titles[col], {k: f[k].to_numpy() for k in ("ours", "taylor", "history")},
                       ref=refs.get(col), suffix="" if col == "miss" else "%", decimals=0 if col == "miss" else 1)],
-        f.index, height=520, tips=col == "miss", frame_ms=45, shades=r["shades"],
+        f.index, row_height=300, tips=col == "miss", frame_ms=45, shades=r["shades"],
         labels=[f"{d:%Y} Q{d.quarter}" for d in f.index])
     st.plotly_chart(fig, config=charts.PLOT_CONFIG, key=f"replay_{period}_{priority}_{col}")
+
+ui.html('<div class="section">Where the difference comes from</div>')
+ui.versus(outputs.replay_facts(period), history=True)
 
 ui.explain(
     ["Total miss adds up, quarter by quarter, how far inflation and unemployment were from target. "
      "Flatter is better; it jumps in the shaded crises.",
      "Each rule faces only shocks the Fed did not cause (1996–2026: the 2008 crisis, the pandemic and the "
      "2021–22 supply shock; 1965–85: the two oil shocks) and sets rates every quarter.",
-     "Switch 'Show' to see why: the interest rate each rule chose, and what happened to inflation and jobs.",
+     "Switch 'Show' to see why: the interest rate each rule chose, and what happened to inflation and jobs. "
+     "The table underneath marks the best of the three on each measure.",
      "Our rule wins under every weighting. The economy was estimated on 1960–77 data, so 1996–2026 is "
      "fully out of sample."],
     [("Why does History beat the Taylor rule?",
