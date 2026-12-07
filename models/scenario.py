@@ -96,6 +96,7 @@ class Settings:
     from_today: bool = True
     primary_balance: float = CBO_PRIMARY_BALANCE
     shocks: tuple[Shock, ...] = field(default_factory=tuple)
+    horizon: int = HORIZON
 
 
 # ---- Calibration, computed once ----------------------------------------------------------------
@@ -235,7 +236,7 @@ def _anchor(cal, settings):
     Takes: calibrate() dict, Settings. Returns: dict tp0 (term premium that matches today's 10-year)
     and usd0 (expected rate-gap sum already in today's dollar).
     """
-    n = HORIZON + TAIL
+    n = settings.horizon + TAIL
     base = _path(cal, "taylor", settings, cal["lam"], n, ())
     neutral = cal["rstar"] + PI_STAR
     ext = np.concatenate([base["rate"], np.full(40, neutral)])
@@ -273,7 +274,7 @@ def run(cal, settings: Settings) -> pd.DataFrame:
     loss (cumulative x^2 + omega*n^2), action ("Raise"/"Cut"/"Hold") and move (points).
     """
     lam = settings.lam if settings.lam is not None else lam_for(cal, settings.omega)
-    periods = HORIZON + TAIL
+    periods = settings.horizon + TAIL
     p = _path(cal, settings.rule, settings, lam, periods, settings.shocks)
     # Markets see a shock only once it has hit: in quarter t they price the path that follows from
     # the shocks started by t. The model is deterministic, so one run per information set is enough.
@@ -286,13 +287,13 @@ def run(cal, settings: Settings) -> pd.DataFrame:
             q = p if len(known) == len(settings.shocks) else _path(cal, settings.rule, settings, lam, periods, known)
             known_runs[known] = _markets(cal, q["rate"], p["tp"], p["usd"], anchor)
         ten[t], dollar[t] = known_runs[known][0][t], known_runs[known][1][t]
-    sl = slice(0, HORIZON)
+    sl = slice(0, settings.horizon)
     x, n, rate = p["x"][sl], p["n"][sl], p["rate"][sl]
     debt, interest, eff = _debt(cal, settings, x, n, rate, p["tp"][sl])
     prev = np.concatenate([[cal["rate"] if settings.from_today else cal["rstar"] + PI_STAR], rate[:-1]])
     move = rate - prev
     out = pd.DataFrame({
-        "date": pd.date_range(cal["quarter"], periods=HORIZON, freq="QS"),
+        "date": pd.date_range(cal["quarter"], periods=settings.horizon, freq="QS"),
         "x": x, "n": n, "infl": PI_STAR + x, "unrate": cal["u_star"] + n,
         "rate": rate, "target": p["target"][sl], "shadow": p["shadow"][sl],
         "qe_gdp": p["Q"][sl], "stance": rate - p["Q"][sl] / cal["k"], "assets_gdp": cal["base_assets"] + p["Q"][sl],

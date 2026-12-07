@@ -1,140 +1,107 @@
-"""Design tokens and the global stylesheet: a dark, high-contrast control-room look.
-
-Every colour has one meaning and is used for nothing else:
-    OURS    our bank's rule              TAYLOR  estimated Taylor rule (the Fed's past behaviour)
-    FED     the actual Fed / history     SHOCK   shocks and alerts   (same meanings as report/figures)
-    QE      the balance sheet / ELB      GOOD/BAD deltas judged against the mandate
+"""Colours and the stylesheet. Matches the slide deck: white page, navy serif headings, maroon accents,
+and the report's chart colours (our rule orange, Taylor rule green, history grey).
 """
 
-# ---- Tokens ---------------------------------------------------------------------------------
-BG = "#111317"
-PANEL = "#171a1f"
-RAISED = "#1d2127"
-RULE = "#2a2e35"
-GRID = "#262a31"
-TEXT = "#eef0f2"
-BODY = "#c8ccd2"
-MUTED = "#9aa0a8"
+# Page
+NAVY = "#1b2a47"      # headings
+MAROON = "#7b1f2e"    # accents and our rule's numbers (as on the slides)
+INK = "#2b3445"       # body text, 12:1 on white
+MUTED = "#5b6573"     # secondary text, 5.9:1 on white
+PANEL = "#eef1f5"     # cards, as on the slides
+RULE = "#d6dbe3"      # hairlines
+GRID = "#e6e8ec"      # chart gridlines
 
-OURS = "#ff7a1a"
-TAYLOR = "#2bb673"
-FED = "#5b9cf0"        # blue, as in report/figures (plot_rates.py ACTUAL), lifted for a dark background
-SHOCK = "#ff4d4d"
-QE = "#b48cff"
-TARGET = "#9aa0a8"
-GOOD = "#2bb673"
-BAD = "#ff6b5b"
+# Chart lines: the same colours as the report figures and the slides
+OURS = "#eb6834"
+TAYLOR = "#1baf7a"
+HISTORY = "#8f8e88"
+SHADE = "rgba(27, 42, 71, 0.07)"   # crisis periods
 
-SANS = "'IBM Plex Sans', system-ui, sans-serif"
-MONO = "'IBM Plex Mono', ui-monospace, monospace"
-
-BANK = "Model Fed"
-BANK_SUB = "A rule-based central bank for the U.S."
-
-TOKENS = {k: v for k, v in globals().items() if k.isupper() and isinstance(v, str)}
+SANS = '"Source Sans", "Source Sans 3", "Source Sans Pro", "Segoe UI", sans-serif'
+SERIF = '"Source Serif", "Source Serif 4", "Source Serif Pro", Georgia, serif'
 
 CSS = f"""
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+/* Hide Streamlit's own chrome: this is a presentation */
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stHeader"],
+[data-testid="stToolbar"], [data-testid="stDecoration"], footer {{ display: none !important; }}
 
-:root {{
-  --bg:{BG}; --panel:{PANEL}; --raised:{RAISED}; --rule:{RULE}; --text:{TEXT}; --body:{BODY}; --muted:{MUTED};
-  --ours:{OURS}; --taylor:{TAYLOR}; --fed:{FED}; --shock:{SHOCK}; --qe:{QE}; --good:{GOOD}; --bad:{BAD};
-  --sans:{SANS}; --mono:{MONO}; --fs: 1;
-}}
+[data-testid="stMainBlockContainer"] {{ max-width: 1240px; padding: 1.2rem 2.5rem 3rem; }}
+html, body, [data-testid="stApp"] {{ font-size: 18px; color: {INK}; }}
+p, li {{ line-height: 1.5; }}
 
-/* ---- Streamlit chrome ---- */
-html, body, .stApp, [data-testid="stAppViewContainer"] {{ background: var(--bg); color: var(--body); }}
-.stApp, .stApp p, .stApp span, .stApp div, .stApp label, .stApp button, .stApp li {{ font-family: var(--sans); }}
-[data-testid="stDecoration"], [data-testid="stStatusWidget"], [data-testid="stToolbarActions"],
-[data-testid="stMainMenu"], [data-testid="stAppDeployButton"], footer, [data-testid="stSidebar"],
-[data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"] {{ display:none !important; }}
-[data-testid="stHeader"] {{ display:none; }}
-[data-testid="stMainBlockContainer"] {{ padding: 0 1.5rem 3rem; max-width: 1560px; }}
-[data-testid="stVerticalBlock"] {{ gap: .75rem; }}
-.stElementContainer:has(> .stHtml style:only-child) {{ display:none; }}
-[data-testid="stIconMaterial"] {{ font-family: 'Material Symbols Rounded' !important; }}
-.stMarkdown p {{ margin: 0; }}
-.stApp p, .stApp li {{ font-size: calc(15px * var(--fs)); line-height: 1.55; }}
+/* Top bar: name on the left, the steps on the right */
+.st-key-topbar {{ border-bottom: 1px solid {RULE}; padding-bottom: .4rem; margin-bottom: 1.4rem; }}
+.brand {{ font-family: {SERIF}; font-weight: 700; font-size: 1.35rem; color: {NAVY}; line-height: 1.1;
+          padding-top: .35rem; white-space: nowrap; }}
+.brand small {{ display: block; font-family: {SANS}; font-weight: 400; font-size: .78rem; color: {MUTED}; }}
+[class*="st-key-step_"] [data-testid="stPageLink"] a {{ padding: .3rem .25rem; border-radius: 6px; }}
+[class*="st-key-step_"] [data-testid="stPageLink"] a span,
+[class*="st-key-step_"] [data-testid="stPageLink"] p {{ color: {MUTED} !important; font-size: .9rem; white-space: nowrap; }}
+[class*="st-key-step_"] [data-testid="stPageLink"] a:hover {{ background: {PANEL}; }}
 
-/* ---- Top bar ---- */
-.st-key-topbar {{ position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--rule);
-  margin: 0 -1.5rem .9rem; padding: .55rem 1.5rem 0; gap: 0; }}
-.bar {{ display:flex; align-items:center; gap: 1.6rem; min-height: 40px; }}
-.brand {{ display:flex; align-items:center; gap:.6rem; color: var(--text); white-space: nowrap; }}
-.brand svg {{ width: 34px; height: 18px; }}
-.brand b {{ font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: -.01em; }}
-.brand span {{ font-size: 13px; color: var(--muted); }}
-.readouts {{ display:flex; gap: 1.4rem; margin-left: auto; flex-wrap: wrap; justify-content:flex-end; }}
-.ro {{ display:flex; align-items: baseline; gap:.45rem; white-space: nowrap; }}
-.ro .k {{ font-size: 12.5px; color: var(--muted); }}
-.ro .v {{ font-family: var(--mono); font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }}
-.ro .v.ours {{ color: var(--ours); }}
-.st-key-tabs [data-testid="stHorizontalBlock"] {{ gap: 0; flex-wrap: nowrap; overflow-x:auto; }}
-.st-key-tabs [data-testid="stColumn"] {{ width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; }}
-.st-key-tabs [data-testid="stPageLink"] a {{ background: transparent !important; border-radius: 0; padding: .55rem .95rem .6rem;
-  border-bottom: 2px solid transparent; margin: 0; }}
-.st-key-tabs [data-testid="stPageLink"] a span, .st-key-tabs [data-testid="stPageLink"] a p {{ color: var(--muted) !important; font-size: 14px; font-weight: 500; }}
-.st-key-tabs [data-testid="stPageLink"] a:hover span, .st-key-tabs [data-testid="stPageLink"] a:hover p {{ color: var(--text) !important; }}
-.st-key-tabs [data-testid="stIconMaterial"] {{ display:none; }}
+/* Step heading: kicker, serif title with a maroon rule, one-line takeaway */
+.kicker {{ color: {MAROON}; font-weight: 700; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }}
+h1.title {{ font-family: {SERIF}; color: {NAVY}; font-size: 2.5rem; font-weight: 700; line-height: 1.15;
+            margin: .15rem 0 .5rem; padding: 0 0 .55rem; border-bottom: 2px solid {MAROON}; }}
+.takeaway {{ font-size: 1.3rem; color: {INK}; margin: .2rem 0 1.3rem; max-width: 62rem; }}
 
-/* ---- Type ---- */
-h1.headline {{ font-family: var(--sans); font-weight: 600; font-size: calc(30px * var(--fs)); line-height: 1.22; color: var(--text);
-  letter-spacing: -.015em; margin: .4rem 0 .35rem; padding: 0; max-width: 34ch; }}
-h1.headline em {{ font-style: normal; color: var(--ours); }}
-.dek {{ font-size: calc(16px * var(--fs)); color: var(--body); max-width: 78ch; line-height: 1.55; }}
-.kicker {{ font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-bottom: .1rem; }}
-h3.ph {{ font-family: var(--sans); font-size: calc(16px * var(--fs)); font-weight: 600; color: var(--text); margin: 0 0 .15rem; padding: 0; line-height: 1.35; }}
-.sub {{ font-size: 13.5px; color: var(--muted); line-height: 1.5; }}
-.num {{ font-family: var(--mono); font-variant-numeric: tabular-nums; }}
-.ours {{ color: var(--ours); }} .taylor {{ color: var(--taylor); }} .fed {{ color: var(--fed); }} .qe {{ color: var(--qe); }}
-.good {{ color: var(--good); }} .bad {{ color: var(--bad); }} .muted {{ color: var(--muted); }}
+/* Big numbers, as on the slides */
+.stats {{ display: flex; gap: 1rem; margin: .2rem 0 1.2rem; flex-wrap: wrap; }}
+.stat {{ background: {PANEL}; border-radius: 14px; padding: .9rem 1.3rem 1rem; flex: 1 1 0; min-width: 12rem; }}
+.stat .v {{ font-family: {SERIF}; font-weight: 700; font-size: 2.6rem; line-height: 1.1; color: {NAVY}; }}
+.stat.ours .v {{ color: {MAROON}; }}
+.stat .l {{ font-weight: 700; color: {NAVY}; font-size: 1rem; margin-top: .2rem; }}
+.stat .s {{ color: {MUTED}; font-size: .9rem; }}
+.swatch {{ display: inline-block; width: 1.1rem; height: 4px; border-radius: 2px; vertical-align: middle;
+           margin: -2px .45rem 0 0; }}
 
-/* ---- Panels (st.container(key="panel_*")) ---- */
-[class*="st-key-panel"] {{ background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 1rem 1.1rem .9rem; height: 100%; }}
-[data-testid="stHorizontalBlock"]:has([class*="st-key-panel"]) {{ align-items: stretch; }}
-[data-testid="stLayoutWrapper"]:has(> [class*="st-key-panel"]) {{ flex: 1 1 auto; }}
+/* Today's rate as a sum: box + box + box + box = total */
+.sum {{ display: flex; align-items: stretch; gap: .5rem; margin: .4rem 0 1.4rem; }}
+.sum .part {{ background: {PANEL}; border-radius: 14px; padding: .8rem 1rem; flex: 1 1 0; }}
+.sum .part.total {{ background: {MAROON}; }}
+.sum .part .v {{ font-family: {SERIF}; font-weight: 700; font-size: 2rem; color: {NAVY}; line-height: 1.1; }}
+.sum .part .l {{ font-weight: 700; color: {NAVY}; margin-top: .15rem; }}
+.sum .part .s {{ color: {MUTED}; font-size: .85rem; line-height: 1.35; }}
+.sum .part.total .v, .sum .part.total .l, .sum .part.total .s {{ color: #fff; }}
+.sum .op {{ align-self: center; font-family: {SERIF}; font-size: 2rem; color: {MUTED}; }}
 
-/* ---- Stat blocks ---- */
-.stats {{ display:grid; grid-template-columns: repeat(var(--cols, 4), minmax(0,1fr)); border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); }}
-.stat {{ padding: .8rem 1rem .75rem; }}
-.stat + .stat {{ border-left: 1px solid var(--rule); }}
-.stat .k {{ font-size: 13px; color: var(--muted); }}
-.stat .v {{ font-family: var(--mono); font-size: calc(24px * var(--fs)); color: var(--text); margin-top: .15rem; line-height: 1.2; font-variant-numeric: tabular-nums; }}
-.stat .v small {{ font-size: .6em; color: var(--muted); margin-left: .15em; }}
-.stat .d {{ font-size: 13px; color: var(--body); margin-top: .25rem; }}
+/* Tables, as on the slides */
+table.t {{ width: 100%; border-collapse: collapse; font-size: 1.05rem; margin: .2rem 0 1rem; }}
+table.t th {{ background: {NAVY}; color: #fff; text-align: left; padding: .65rem 1rem; font-weight: 700; }}
+table.t th.ours {{ background: {MAROON}; }}
+table.t td {{ padding: .6rem 1rem; border-bottom: 1px solid {RULE}; }}
+table.t tr:nth-child(even) td {{ background: {PANEL}; }}
+table.t .n {{ text-align: right; font-variant-numeric: tabular-nums; }}
+table.t td.ours {{ color: {MAROON}; font-weight: 700; }}
 
-/* ---- Tables ---- */
-table.t {{ width:100%; border-collapse: collapse; font-size: 14px; }}
-table.t th {{ text-align:left; font-weight: 500; color: var(--muted); font-size: 12.5px; padding: .35rem .5rem; border-bottom: 1px solid var(--rule); }}
-table.t td {{ padding: .45rem .5rem; border-bottom: 1px solid var(--grid, {GRID}); color: var(--body); vertical-align: top; }}
-table.t td.n, table.t th.n {{ text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }}
-table.t tr:last-child td {{ border-bottom: none; }}
+.callout {{ background: {MAROON}; color: #fff; border-radius: 12px; padding: .9rem 1.3rem; font-size: 1.15rem;
+            font-weight: 600; margin: .6rem 0 1rem; }}
+.note {{ color: {MUTED}; font-size: .9rem; }}
+.list h3 {{ font-family: {SANS}; color: {MAROON}; font-size: 1.2rem; font-weight: 700; margin: 0 0 .4rem; padding: 0; }}
+.list ul {{ margin: 0; padding-left: 1.2rem; }}
+.list li {{ margin-bottom: .35rem; }}
 
-/* ---- Callouts ---- */
-.callout {{ border-left: 3px solid var(--c, var(--ours)); background: var(--raised); padding: .7rem .9rem; border-radius: 0 4px 4px 0; }}
-.callout p + p {{ margin-top: .45rem; }}
-.statement {{ font-size: calc(15.5px * var(--fs)); line-height: 1.65; color: var(--body); }}
-.statement p + p {{ margin-top: .6rem; }}
-.statement b {{ color: var(--text); font-weight: 600; }}
-.notes {{ font-size: 13.5px; color: var(--muted); line-height: 1.6; max-width: 110ch; }}
-.notes b {{ color: var(--body); font-weight: 500; }}
-ul.plain {{ margin: .2rem 0 0; padding-left: 1.1rem; }}
-ul.plain li {{ margin-bottom: .35rem; color: var(--body); }}
+/* Controls */
+[data-testid="stWidgetLabel"] p {{ font-weight: 700; color: {NAVY}; font-size: .95rem; }}
+[data-testid="stExpander"] details {{ border: 1px solid {RULE}; border-radius: 10px; }}
+[data-testid="stExpander"] summary p {{ font-weight: 600; color: {NAVY}; }}
 
-/* ---- Native widgets ---- */
-[data-testid="stWidgetLabel"] p {{ font-size: 13.5px !important; color: var(--muted) !important; }}
-[data-testid="stButtonGroup"] button {{ border-radius: 3px !important; }}
-[data-testid="stButtonGroup"] button p {{ font-size: 13.5px !important; }}
-[data-testid="stSlider"] [data-testid="stSliderThumbValue"] {{ font-family: var(--mono); }}
+/* Previous / next */
+.st-key-pager {{ border-top: 1px solid {RULE}; margin-top: 1.4rem; padding-top: .8rem; }}
+.st-key-pager [data-testid="stPageLink"] a {{ border: 1px solid {RULE}; border-radius: 8px; padding: .45rem .9rem; }}
+.st-key-pager [data-testid="stPageLink"] a span,
+.st-key-pager [data-testid="stPageLink"] p {{ color: {NAVY} !important; font-weight: 600; }}
+.st-key-next [data-testid="stPageLink"] {{ display: flex; justify-content: flex-end; }}
+.st-key-next [data-testid="stPageLink"] a {{ background: {MAROON}; border-color: {MAROON}; }}
+.st-key-next [data-testid="stPageLink"] a span,
+.st-key-next [data-testid="stPageLink"] p {{ color: #fff !important; }}
+"""
 
-/* ---- Present mode ---- */
-.present {{ --fs: 1.22; }}
 
-@media (prefers-reduced-motion: reduce) {{ * {{ transition: none !important; animation: none !important; }} }}
-@media (max-width: 900px) {{
-  .readouts {{ display:none; }}
-  .stats {{ grid-template-columns: repeat(2, minmax(0,1fr)); }}
-  .stat:nth-child(3) {{ border-left: none; }}
-  .stat:nth-child(n+3) {{ border-top: 1px solid var(--rule); }}
-}}
+def active_step(i: int) -> str:
+    """Takes the index of the current step. Returns CSS that marks it in the top bar."""
+    return f"""
+.st-key-step_{i} [data-testid="stPageLink"] a {{ background: {PANEL}; }}
+.st-key-step_{i} [data-testid="stPageLink"] a span,
+.st-key-step_{i} [data-testid="stPageLink"] p {{ color: {MAROON} !important; font-weight: 700; }}
 """

@@ -1,103 +1,105 @@
-"""HTML building blocks. Each function takes data and renders it (or returns an HTML string)."""
+"""Building blocks every step uses, so each screen has the same shape:
+
+    header()   step number, title, one-sentence takeaway
+    (one control row, one main visual)
+    explain()  presenter notes, closed until opened
+    pager()    previous / next
+"""
 
 from __future__ import annotations
 
-from html import escape
-
-import pandas as pd
 import streamlit as st
 
 from ui import theme
 
+# The walkthrough, in presentation order: (file, title in the top bar, url = the file's name)
+STEPS = [
+    ("views/today.py", "Today's call", "today"),
+    ("views/spring.py", "How it works", "spring"),
+    ("views/shocks.py", "Try a shock", "shocks"),
+    ("views/history.py", "Track record", "history"),
+    ("views/stress.py", "Stress tests", "stress"),
+    ("views/costs.py", "Trade-offs", "costs"),
+]
+
+NAMES = {"ours": "Our rule", "taylor": "Taylor rule", "history": "History"}
+COLORS = {"ours": theme.OURS, "taylor": theme.TAYLOR, "history": theme.HISTORY}
+
 
 def html(markup: str) -> None:
-    """Renders raw HTML. Lines are de-indented and blank lines dropped so Markdown keeps it as one block."""
+    """Takes HTML. Renders it (blank lines removed so Markdown leaves it alone)."""
     st.markdown("\n".join(line.strip() for line in markup.splitlines() if line.strip()), unsafe_allow_html=True)
 
 
-def inject_css(present: bool = False) -> None:
-    """Adds the global stylesheet. Takes present (True scales type up for a projector)."""
-    st.html(f"<style>{theme.CSS}</style>")
-    if present:
-        st.html("<style>:root { --fs: 1.22; } [data-testid='stMainBlockContainer'] { max-width: 1800px; }</style>")
+def header(step: int, title: str, takeaway: str) -> None:
+    """Takes the step number (1-based), the title and the one-sentence takeaway. Renders the heading."""
+    html(f"""<div class="kicker">Step {step} of {len(STEPS)}</div>
+<h1 class="title">{title}</h1>
+<p class="takeaway">{takeaway}</p>""")
 
 
-def q(ts: pd.Timestamp) -> str:
-    """Takes a date. Returns e.g. 'Q3 2026'."""
-    return f"Q{ts.quarter} {ts.year}"
+def swatch(key: str) -> str:
+    """Takes "ours", "taylor" or "history". Returns a short line in that series' chart colour."""
+    return f'<span class="swatch" style="background:{COLORS[key]}"></span>'
 
 
-def month(ts: pd.Timestamp) -> str:
-    """Takes a date. Returns e.g. 'Oct 2026'."""
-    return ts.strftime("%b %Y")
+def stats(items: list[tuple[str, str, str, str]]) -> None:
+    """Takes [(value, label, sub, key)]; key "ours" shows the value in maroon. Renders big-number cards."""
+    cards = "".join(f'<div class="stat {k}"><div class="v">{v}</div><div class="l">{l}</div>'
+                    f'<div class="s">{s}</div></div>' for v, l, s, k in items)
+    html(f'<div class="stats">{cards}</div>')
 
 
-# The mark: a critically damped oscillation, the idea the rule is built on.
-MARK = f"""<svg viewBox="0 0 34 18" fill="none" aria-hidden="true">
-<path d="M1 3 C 6 3, 7 15, 12 15 S 18 8, 22 9.5 S 28 9, 33 9" stroke="{theme.OURS}" stroke-width="2.2" stroke-linecap="round"/>
-<path d="M1 9 H33" stroke="{theme.MUTED}" stroke-width="1" stroke-dasharray="2 2"/></svg>"""
+def total_of(parts: list[tuple[str, float, str]], total: tuple[str, float, str]) -> None:
+    """Takes [(label, value, why)] and the (label, value, why) they add up to. Renders a + b + c = total."""
+    boxes = '<div class="op">+</div>'.join(
+        f'<div class="part"><div class="v">{v:.1f}%</div><div class="l">{l}</div><div class="s">{s}</div></div>'
+        for l, v, s in parts)
+    l, v, s = total
+    html(f'<div class="sum">{boxes}<div class="op">=</div><div class="part total"><div class="v">{v:.1f}%</div>'
+         f'<div class="l">{l}</div><div class="s">{s}</div></div></div>')
 
 
-def topbar(readouts: list[tuple[str, str, str]]) -> None:
-    """Takes readouts [(label, value, css class)]. Renders the brand and the live readouts."""
-    ro = "".join(f'<div class="ro"><span class="k">{escape(k)}</span><span class="v {c}">{v}</span></div>'
-                 for k, v, c in readouts)
-    html(f'<div class="bar"><div class="brand">{MARK}<b>{theme.BANK}</b><span>{theme.BANK_SUB}</span></div>'
-         f'<div class="readouts">{ro}</div></div>')
+def table(headers: list[str], rows: list[list[str]]) -> None:
+    """Takes column headers (last one is our rule) and rows of strings. Renders a slide-style table."""
+    head = "".join(f'<th class="{"ours n" if i == len(headers) - 1 else ("n" if i else "")}">{h}</th>'
+                   for i, h in enumerate(headers))
+    body = "".join("<tr>" + "".join(
+        f'<td class="{"ours n" if i == len(r) - 1 else ("n" if i else "")}">{c}</td>' for i, c in enumerate(r))
+        + "</tr>" for r in rows)
+    html(f'<table class="t"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>')
 
 
-def mark_active(key: str) -> None:
-    """Takes the container key of the current tab. Styles that tab as active."""
-    st.html(f"""<style>
-.st-key-{key} [data-testid="stPageLink"] a {{ border-bottom-color: {theme.OURS} !important; }}
-.st-key-{key} [data-testid="stPageLink"] a span, .st-key-{key} [data-testid="stPageLink"] a p {{ color: {theme.TEXT} !important; }}
-</style>""")
+def callout(text: str) -> None:
+    """Takes one sentence. Renders it in a maroon bar (the slides' conclusion style)."""
+    html(f'<div class="callout">{text}</div>')
 
 
-def headline(kicker: str, title: str, dek: str = "") -> None:
-    """Page opener. Takes a kicker (small mono line), a headline that states the finding (HTML), and a dek."""
-    html(f'<div class="kicker">{escape(kicker)}</div><h1 class="headline">{title}</h1>'
-         + (f'<p class="dek">{dek}</p>' if dek else ""))
+def note(text: str) -> None:
+    """Takes a short source or caveat line. Renders it small and grey."""
+    html(f'<p class="note">{text}</p>')
 
 
-def panel_head(title: str, sub: str = "") -> None:
-    """Takes a panel title (a finding, sentence case) and an optional subline. Renders them."""
-    html(f'<h3 class="ph">{title}</h3>' + (f'<div class="sub">{sub}</div>' if sub else ""))
+def explain(points: list[str], questions: list[tuple[str, str]] = ()) -> None:
+    """Presenter notes, closed by default so the screen stays clean.
+
+    Takes points (how to read the screen) and questions [(likely question, short answer)].
+    """
+    with st.expander("Explain this screen"):
+        st.markdown("\n".join(f"- {p}" for p in points))
+        for q, a in questions:
+            st.markdown(f"**If asked: {q}**  \n{a}")
 
 
-def stats(items: list[tuple[str, str, str]]) -> None:
-    """Takes [(label, value HTML, detail HTML)]. Renders a row of stat blocks."""
-    cells = "".join(f'<div class="stat"><div class="k">{escape(k)}</div><div class="v">{v}</div>'
-                    + (f'<div class="d">{d}</div>' if d else "") + "</div>" for k, v, d in items)
-    html(f'<div class="stats" style="--cols:{len(items)}">{cells}</div>')
-
-
-def table(headers: list[str], rows: list[list[str]], numeric: set[int] | None = None) -> None:
-    """Takes column headers, rows of HTML cells, and the indexes of numeric columns. Renders a table."""
-    numeric = numeric or set()
-    th = "".join(f'<th class="{"n" if i in numeric else ""}">{h}</th>' for i, h in enumerate(headers))
-    body = "".join("<tr>" + "".join(f'<td class="{"n" if i in numeric else ""}">{c}</td>' for i, c in enumerate(r))
-                   + "</tr>" for r in rows)
-    html(f'<table class="t"><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table>')
-
-
-def callout(markup: str, color: str = theme.OURS) -> None:
-    """Takes HTML and an accent colour. Renders a highlighted note."""
-    html(f'<div class="callout" style="--c:{color}">{markup}</div>')
-
-
-def notes(markup: str) -> None:
-    """Takes HTML. Renders a method note in small type."""
-    html(f'<div class="notes">{markup}</div>')
-
-
-def pct(v: float, d: int = 2) -> str:
-    """Takes a value in %. Returns it as mono HTML with a small % sign."""
-    return f'<span class="num">{v:.{d}f}</span><small>%</small>'
-
-
-def signed(v: float, d: int = 1, good_when_negative: bool = False, unit: str = "") -> str:
-    """Takes a change. Returns it signed and coloured by whether it helps the mandate."""
-    good = (v < 0) if good_when_negative else (v > 0)
-    cls = "muted" if abs(v) < 10 ** -d / 2 else ("good" if good else "bad")
-    return f'<span class="num {cls}">{"+" if v > 0 else "−" if v < 0 else ""}{abs(v):.{d}f}{unit}</span>'
+def pager(step: int) -> None:
+    """Takes the step number (1-based). Renders links to the previous and next steps."""
+    with st.container(key="pager"):
+        left, right = st.columns(2)
+        if step > 1:
+            path, title, _ = STEPS[step - 2]
+            with left:
+                st.page_link(path, label=f"Back: {title}", icon=":material/arrow_back:")
+        if step < len(STEPS):
+            path, title, _ = STEPS[step]
+            with right, st.container(key="next"):
+                st.page_link(path, label=f"Next: {title}", icon=":material/arrow_forward:")

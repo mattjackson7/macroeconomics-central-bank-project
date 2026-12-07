@@ -13,12 +13,11 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
 
 ## Project layout
 
-- `app/` Streamlit dashboard. `Home.py` is the entry page (top bar and tabs); pages are in `app/views/`:
-  Today's decision, Shock lab, Would we have beaten the Fed?, Debt & the dollar, How the bank works.
-  `app/core/outputs.py` is the only place model results enter the dashboard. `app/ui/theme.py` holds the colours
-  (each has one meaning: orange = our rule, green = Taylor rule, blue = actual Fed, violet = balance sheet, red = shocks).
-  The Shock lab's animation is a custom component in `app/components/shocklab/` (plain HTML/CSS/JS, no build step);
-  it only draws, and all numbers come from `models/scenario.py`.
+- `app/` Streamlit dashboard: a six-step walkthrough of why our rule beats the estimated Taylor rule.
+  `Home.py` draws the top bar; each step is one file in `app/views/` (today, spring, shocks, history, stress,
+  costs) with one main visual. `app/core/outputs.py` is the only place model results enter the dashboard, and it
+  reads the same `data/output/` files as the slides, so the numbers match. `app/ui/theme.py` holds the slides'
+  colours: orange = our rule, green = Taylor rule, grey = history.
 - `tests/` Checks on the scenario engine: `python tests/test_scenario.py`.
 - `models/` Policy rules and econometric models (Taylor rule, SHO rule, VAR, balance sheet rule, debt module).
 - `data/` Data loading and cleaning (FRED series).
@@ -34,9 +33,17 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
 
 ## Presenting
 
-- Add `?present=1` to the dashboard URL for larger type on a projector.
-- Link straight to a Shock lab scenario with `?preset=2008-like` (also `2020-like`, `2022-like`, `Fiscal scare`),
-  e.g. `http://localhost:8501/lab?preset=2022-like`.
+Walk through the six steps in order with the **Next** button at the bottom of each one:
+
+1. **Today's call**: what our rule says now, built up as a sum of four parts.
+2. **How it works**: one shock, nothing else. Press **Play**: our rule settles, the Taylor rule swings.
+3. **Try a shock**: pick a shock and a size, then press **Play**. Both rules face the same shock.
+4. **Track record**: 1996–2026 and the Great Inflation (slides 10–11).
+5. **Stress tests**: 13 of 13 (slide 14).
+6. **Trade-offs**: QE, debt and limitations (slide 15).
+
+Each step has an **Explain this screen** box, closed by default, with talking points and answers to likely
+questions.
 
 ## Saving your work
 

@@ -8,11 +8,13 @@ enableXsrfProtection = false
 gatherUsageStats = false
 
 [theme]
-base = "dark"
-primaryColor = "#ff7a1a"
-backgroundColor = "#111317"
-secondaryBackgroundColor = "#1d2127"
-textColor = "#eef0f2"
-borderColor = "#2a2e35"
+base = "light"
+primaryColor = "#7b1f2e"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef1f5"
+textColor = "#2b3445"
+font = "sans-serif"
+headingFont = "serif"
+borderColor = "#d6dbe3"
 showWidgetBorder = true
-baseRadius = "small"
+baseRadius = "medium"
