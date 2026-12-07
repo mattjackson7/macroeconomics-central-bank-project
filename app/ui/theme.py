@@ -63,8 +63,6 @@ b, strong {{ color: {WHITE}; }}
 .st-key-steps [data-testid="stPageLink"] a span,
 .st-key-steps [data-testid="stPageLink"] a p {{ color: {MUTED} !important; font-size: .95rem; font-weight: 600;
     white-space: nowrap; }}
-.st-key-steps [data-testid="stPageLink"] a::before {{ font-family: {MONO}; font-size: .78rem; color: {MUTED};
-    border: 1px solid {LINE}; border-radius: 4px; padding: .05rem .3rem; line-height: 1.3; }}
 .st-key-steps [data-testid="stPageLink"] a:hover {{ background: {RAISED}; }}
 .st-key-steps [data-testid="stPageLink"] a:hover p {{ color: {WHITE} !important; }}
 .stamp {{ font-family: {MONO}; font-size: .8rem; color: {MUTED}; white-space: nowrap; display: flex;
@@ -72,8 +70,7 @@ b, strong {{ color: {WHITE}; }}
 .stamp b {{ color: {TEXT}; font-weight: 500; }}
 
 /* ---- Step heading ---- */
-.kicker {{ font-family: {MONO}; color: {MUTED}; font-size: .8rem; letter-spacing: .04em; }}
-.kicker b {{ color: {WHITE}; font-weight: 500; }}
+.kicker {{ color: {MUTED}; font-size: .9rem; font-weight: 600; }}
 h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2rem; font-weight: 700; line-height: 1.2;
             letter-spacing: -.015em; margin: .2rem 0 .35rem; padding: 0; }}
 .takeaway {{ font-size: 1.1rem; color: {TEXT}; margin: 0 0 1.2rem; max-width: 64rem; }}
@@ -214,13 +211,10 @@ table.log .r {{ display: block; font-family: {MONO}; font-size: .85rem; color: {
 """
 
 
-def nav(active: int, n_steps: int) -> str:
-    """Takes the index of the current step and the number of steps. Returns CSS that numbers the steps in
-    the app bar (01, 02, …) and marks the current one."""
-    numbers = "".join(f'.st-key-step_{i} a::before {{ content: "{i + 1:02d}"; }}\n' for i in range(n_steps))
-    return numbers + f"""
+def nav(active: int) -> str:
+    """Takes the index of the current step. Returns CSS that marks it in the app bar."""
+    return f"""
 .st-key-step_{active} [data-testid="stPageLink"] a {{ border-bottom-color: {WHITE}; }}
 .st-key-step_{active} [data-testid="stPageLink"] a p,
 .st-key-step_{active} [data-testid="stPageLink"] a span {{ color: {WHITE} !important; }}
-.st-key-step_{active} [data-testid="stPageLink"] a::before {{ color: {BG}; background: {WHITE}; border-color: {WHITE}; }}
 """

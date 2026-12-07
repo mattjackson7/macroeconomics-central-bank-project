@@ -16,7 +16,7 @@ pages = [st.Page(path, title=title, url_path=url, default=i == 0) for i, (path, 
 current = st.navigation(pages, position="hidden")
 active = next(i for i, p in enumerate(pages) if p.title == current.title)
 
-st.html(f"<style>{theme.CSS}{theme.nav(active, len(pages))}</style>")
+st.html(f"<style>{theme.CSS}{theme.nav(active)}</style>")
 
 as_of = outputs.calibration()["quarter"]
 with st.container(key="topbar", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute",

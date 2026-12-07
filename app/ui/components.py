@@ -32,7 +32,7 @@ def html(markup: str) -> None:
 
 def header(step: int, title: str, takeaway: str) -> None:
     """Takes the step number (1-based), the title and the one-sentence takeaway. Renders the heading."""
-    html(f"""<div class="kicker"><b>{step:02d}</b> / {len(STEPS):02d} &nbsp;·&nbsp; {STEPS[step - 1][1]}</div>
+    html(f"""<div class="kicker">Step {step} of {len(STEPS)}</div>
 <h1 class="title">{title}</h1>
 <p class="takeaway">{takeaway}</p>""")
 
