@@ -1,8 +1,9 @@
 """Colours and the stylesheet: a dark policy console.
 
 The page is near-black with panels separated by hairlines; text is white or grey and numbers are set in
-a monospace face, so the screen reads as an instrument. Colour is kept for meaning only: orange is our
-rule, green the Taylor rule, grey history, the same three colours as the report figures and the slides.
+a monospace face, so the screen reads as an instrument. Colour is kept for meaning only: blue (the brand
+colour) is our rule, violet the Taylor rule, grey history. Green and red mean only good and bad for our rule,
+so no chart line uses them.
 """
 
 # Surfaces
@@ -17,17 +18,21 @@ WHITE = "#f3f5f8"     # headings, big numbers   (17:1)
 TEXT = "#c9d0db"      # body                    (11:1)
 MUTED = "#8e98a9"     # labels, notes           (6.1:1)
 
+# Brand colour: the mark, our rule's line and every accent
+BRAND = "#7fb2ff"
+
 # Chart lines, one colour per rule everywhere
-OURS = "#f47c45"
-TAYLOR = "#2fc28a"
+OURS = BRAND
+TAYLOR = "#c49bff"
 HISTORY = "#a4abb6"
+
+# Good and bad for our rule: wins, costs, and the assistant's coloured numbers
+GOOD = "#4ade80"
+BAD = "#f87171"
 SHADE = "rgba(255, 255, 255, 0.045)"   # crisis periods
 
 SANS = '"Source Sans", "Source Sans 3", "Source Sans Pro", "Segoe UI", sans-serif'
 MONO = '"Source Code Pro", ui-monospace, "SFMono-Regular", Menlo, monospace'
-
-# Brand colour: used only by the mark and the assistant, never by a chart line
-BRAND = "#7fb2ff"
 
 # The mark: a policy dial. Ticks run cut → hold → raise; the needle sits on today's call
 LOGO = f"""<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
@@ -82,10 +87,12 @@ b, strong {{ color: {WHITE}; }}
 .stamp b {{ color: {TEXT}; font-weight: 500; }}
 
 /* ---- Step heading ---- */
-.kicker {{ color: {MUTED}; font-size: .9rem; font-weight: 600; }}
-h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2rem; font-weight: 700; line-height: 1.2;
-            letter-spacing: -.015em; margin: .2rem 0 .35rem; padding: 0; }}
-.takeaway {{ font-size: 1.1rem; color: {TEXT}; margin: 0 0 1.2rem; max-width: 64rem; }}
+.kicker {{ font-family: {MONO}; color: {BRAND}; font-size: .76rem; font-weight: 500; letter-spacing: .12em;
+           text-transform: uppercase; }}
+h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2.25rem; font-weight: 750; line-height: 1.15;
+            letter-spacing: -.02em; margin: .35rem 0 .5rem; padding: 0; }}
+.takeaway {{ font-size: 1.12rem; color: #a9b3c2; margin: 0 0 1.5rem; max-width: 60rem; line-height: 1.55; }}
+.takeaway b {{ color: {WHITE}; font-weight: 700; }}
 
 /* ---- Panels: every bordered block on every step ---- */
 .st-key-decision, .st-key-inputs, .st-key-story, .st-key-chart, [class*="st-key-controls"], .st-key-sum {{
@@ -126,17 +133,25 @@ h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2rem; font-weight: 7
 
 /* ---- Number cards ---- */
 .stats {{ display: flex; gap: .7rem; margin: 0 0 1rem; flex-wrap: wrap; }}
-.stat {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px; padding: .7rem 1rem .75rem;
-         flex: 1 1 0; min-width: 11rem; }}
-.stat .v {{ font-family: {MONO}; font-weight: 500; font-size: 2rem; line-height: 1.15; color: {WHITE};
+.stat {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px; padding: .75rem 1.05rem .8rem;
+         flex: 1 1 0; min-width: 11rem; display: flex; flex-direction: column; gap: .15rem; }}
+.stat .l {{ font-family: {MONO}; color: {MUTED}; font-size: .74rem; font-weight: 500; letter-spacing: .07em;
+            text-transform: uppercase; }}
+.stat .v {{ font-family: {MONO}; font-weight: 500; font-size: 1.75rem; line-height: 1.15; color: {TEXT};
             font-variant-numeric: tabular-nums; letter-spacing: -.02em; }}
-.stat.ours {{ box-shadow: inset 0 2px 0 {OURS}; }}
-.stat.ours .v {{ color: {OURS}; }}
-.stat .l {{ font-weight: 600; color: {WHITE}; font-size: .95rem; margin-top: .1rem; }}
 .stat .s {{ color: {MUTED}; font-size: .85rem; }}
-.stats.compact {{ margin-bottom: .7rem; gap: .6rem; }}
-.stats.compact .stat {{ padding: .5rem .9rem .55rem; }}
-.stats.compact .stat .v {{ font-size: 1.6rem; }}
+.stat.ours {{ background: linear-gradient(180deg, rgba(127, 178, 255, .10), rgba(127, 178, 255, .03));
+              border-color: rgba(127, 178, 255, .42); flex-grow: 1.25; }}
+.stat.ours .l {{ color: {BRAND}; }}
+.stat.ours .v {{ color: {WHITE}; font-size: 2.3rem; font-weight: 600; }}
+.stat.good .v {{ color: {GOOD}; }}
+.stat.bad .v {{ color: {BAD}; }}
+.good {{ color: {GOOD}; }}
+.bad {{ color: {BAD}; }}
+.stats.compact {{ margin-bottom: .8rem; gap: .6rem; }}
+.stats.compact .stat {{ padding: .55rem .95rem .6rem; }}
+.stats.compact .stat .v {{ font-size: 1.5rem; }}
+.stats.compact .stat.ours .v {{ font-size: 1.95rem; }}
 .swatch {{ display: inline-block; width: .95rem; height: 3px; border-radius: 2px; vertical-align: middle;
            margin: -2px .45rem 0 0; }}
 
@@ -175,7 +190,7 @@ table.vs td {{ padding: .5rem .6rem; border-bottom: 1px solid {LINE}; color: {TE
 table.vs .n {{ text-align: right; font-family: {MONO}; font-size: .92rem; white-space: nowrap; }}
 table.vs th.n {{ font-family: {SANS}; font-size: .9rem; }}
 table.vs td.win {{ color: {WHITE}; font-weight: 600; }}
-table.vs td.win::after {{ content: " ✓"; color: {OURS}; }}
+table.vs td.win::after {{ content: " ✓"; color: {GOOD}; }}
 .section {{ font-family: {MONO}; font-size: .78rem; color: {MUTED}; letter-spacing: .06em; text-transform: uppercase;
             margin: 1rem 0 .4rem; }}
 

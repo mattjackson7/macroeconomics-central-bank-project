@@ -82,14 +82,15 @@ fmt = lambda v: f"{v:.1f}" if v < 10 else f"{v:.0f}"  # noqa: E731
 if taylor > 1e-9:
     better = 1 - ours / taylor
     verdict = f"{better:.0%} smaller" if better > 0.005 else f"{-better:.0%} larger" if better < -0.005 else "Even"
+    tone = "good" if better > 0.005 else "bad" if better < -0.005 else ""
 else:
-    verdict = "No miss"
+    verdict, tone = "No miss", ""
 
 with main:
     ui.stats([
         (fmt(ours), f"{ui.swatch('ours')}Our rule", f"Total miss {over}", "ours"),
         (fmt(taylor), f"{ui.swatch('taylor')}Taylor rule", f"Total miss {over}", ""),
-        (verdict, "Miss with our rule", "Lower is better; perfect is 0", "ours"),
+        (verdict, "Our miss vs Taylor", "Lower is better; perfect is 0", tone),
     ], compact=True)
     with st.container(key="chart"):
         with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):

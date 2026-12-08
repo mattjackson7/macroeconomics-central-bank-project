@@ -17,7 +17,7 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
   `Home.py` draws the app bar; each step is one file in `app/views/` (today, why, shocks, history, robust).
   `app/core/outputs.py` is the only place model results enter the dashboard, and it reads the same
   `data/output/` files as the slides, so the numbers match. `app/ui/theme.py` holds the colours, shared with
-  the slides: orange = our rule, green = Taylor rule, grey = history.
+  the slides: blue = our rule, violet = Taylor rule, grey = history; green and red mean good and bad for our rule.
 - `tests/` Checks on the scenario engine: `python tests/test_scenario.py`.
 - `models/` Policy rules and econometric models (Taylor rule, SHO rule, VAR, balance sheet rule, debt module).
 - `data/` Data loading and cleaning (FRED series).

@@ -161,7 +161,7 @@ def chart(panels: list[Panel], x, *, x_title: str = "", row_height: int = 190, s
 
 
 def pairs(labels: list[str], taylor: list[float], ours: list[float], *, x_title: str) -> go.Figure:
-    """One row per test: a grey bar from the Taylor rule's dot (green) to ours (orange), log scale.
+    """One row per test: a grey bar from the Taylor rule's dot (violet) to ours (blue), log scale.
 
     Takes row labels (top to bottom), both rules' values and the x-axis title. Returns a plotly Figure.
     """

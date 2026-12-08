@@ -36,7 +36,10 @@ with st.container(key="controls"):
     with c:
         st.segmented_control("Show", list(METRICS), default="Total miss", key="metric")
 
-ui.stats([(f"{end['ours']:,.0f}", f"{ui.swatch('ours')}Our rule", f"Total miss, {span}", "ours"),
+vs = lambda k: 1 - end["ours"] / end[k]  # noqa: E731
+mark = lambda v, who: f'<span class="{"good" if v > 0 else "bad"}">{"▼" if v > 0 else "▲"} {abs(v):.0%} vs {who}</span>'  # noqa: E731
+ui.stats([(f"{end['ours']:,.0f}", f"{ui.swatch('ours')}Our rule",
+           f"{mark(vs('taylor'), 'Taylor')} · {mark(vs('history'), 'history')}", "ours"),
           (f"{end['taylor']:,.0f}", f"{ui.swatch('taylor')}Taylor rule", f"Total miss, {span}", ""),
           (f"{end['history']:,.0f}", f"{ui.swatch('history')}History", "What actually happened", "")], compact=True)
 

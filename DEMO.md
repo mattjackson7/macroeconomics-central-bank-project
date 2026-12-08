@@ -1,6 +1,6 @@
 # Demo cue card
 
-*Prep: restart app, hard-refresh. Orange = us · green = Taylor · grey = real Fed*
+*Prep: restart app, hard-refresh. Blue = us · violet = Taylor · grey = real Fed · green/red = good/bad for us*
 
 **The big idea:** rates work with a delay. Move late and you have to overcorrect. Our rule **moves early and firmly, then eases off.**
 

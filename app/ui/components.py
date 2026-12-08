@@ -114,9 +114,12 @@ def swatch(key: str) -> str:
 
 
 def stats(items: list[tuple[str, str, str, str]], compact: bool = False) -> None:
-    """Takes [(value, label, sub, key)]; key "ours" shows the value in our rule's colour. Renders number cards (smaller
-    with compact)."""
-    cards = "".join(f'<div class="stat {k}"><div class="v">{v}</div><div class="l">{l}</div>'
+    """Number cards: a small label, the number, a note (smaller with compact).
+
+    Takes [(value, label, sub, key)]; key "ours" makes the card the hero (our rule), "good" or "bad" colours
+    the number green or red, "" leaves it plain.
+    """
+    cards = "".join(f'<div class="stat {k}"><div class="l">{l}</div><div class="v">{v}</div>'
                     f'<div class="s">{s}</div></div>' for v, l, s, k in items)
     html(f'<div class="stats{" compact" if compact else ""}">{cards}</div>')
 
