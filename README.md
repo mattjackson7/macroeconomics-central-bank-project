@@ -46,7 +46,7 @@ Walk through the five steps with the **Next** button at the bottom of each one:
    to show; the table underneath compares all three on the slide-10 measures.
 5. **Robustness**: the 13 stress tests (slide 14), and costs and limits (slide 15).
 
-**Ask AI** (bottom right, every step) answers questions about the rule and the call on screen, using the current inputs and shocks. It calls the Claude API and needs an `ANTHROPIC_API_KEY` Codespaces secret (or a `.env` file at the repo root); without one it says so.
+**Ask AI** (bottom right, every step) answers questions about the rule and the call on screen, using the current inputs and shocks. It calls ChatGPT (the OpenAI API) and needs `OPENAI_API_KEY` in a `.env` file at the repo root (git ignores it) or as a Codespaces secret; without one it says so.
 
 Every animated chart has **Play** and a timeline you can drag to any quarter. Each step has an **Explain this
 screen** box, closed by default, with talking points and answers to likely questions.

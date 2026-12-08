@@ -1,30 +1,32 @@
 """Ask AI: a small chat in the bottom-right corner of every step.
 
-It answers questions about our rule, the Taylor rule and the call on screen. Each question is sent to the
-Claude API with two kinds of context: the model and its results (fixed, so it is cached), and what the
-dashboard shows right now (inputs, shocks, time frame), sent as a system message next to the question.
+It answers questions about our rule, the Taylor rule and the call on screen. Each question is sent to
+ChatGPT (the OpenAI API) with two kinds of context: the model and its results (fixed), and what the dashboard
+shows right now (inputs, shocks, time frame), sent as a system message just before the question.
 
-Needs an API key: set ANTHROPIC_API_KEY as a Codespaces secret, or in a .env file at the repo root.
+Needs an API key: OPENAI_API_KEY in a .env file at the repo root (git ignores it), or as a Codespaces secret.
+OPENAI_MODEL picks a different model.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Iterator
 
-import anthropic
+import openai
 import streamlit as st
 from dotenv import load_dotenv
 
 from core import outputs
 
-load_dotenv()
+load_dotenv(outputs.ROOT / ".env")
 
-MODEL = "claude-opus-5-5"
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.5")
 SUGGESTIONS = ["Why is the call what it is?", "How is our rule different from the Taylor rule?",
                "What does this screen show?"]
-SETUP = ("Ask AI needs an API key. Add **ANTHROPIC_API_KEY** as a Codespaces secret (or put it in a `.env` "
-         "file at the repo root), then restart the dashboard.")
+SETUP = ("Ask AI needs an OpenAI API key. Put **OPENAI_API_KEY** in a `.env` file at the repo root (or add it "
+         "as a Codespaces secret), then restart the dashboard.")
 
 INSTRUCTIONS = """You are the assistant built into "AI Fed", a student dashboard for a macroeconomics course. \
 The project designs an interest-rate rule for the Federal Reserve ("our rule") and tests it against the \
@@ -48,9 +50,9 @@ def _f(v: float, d: int = 2) -> str:
 
 
 @st.cache_resource
-def _client() -> anthropic.Anthropic:
-    """Takes nothing. Returns one API client for the app (credentials from the environment)."""
-    return anthropic.Anthropic()
+def _client() -> openai.OpenAI:
+    """Takes nothing. Returns one API client for the app (key from OPENAI_API_KEY)."""
+    return openai.OpenAI()
 
 
 @st.cache_data
@@ -179,37 +181,35 @@ def state(page: str) -> str:
 
 def _reply(messages: list[dict]) -> Iterator[str]:
     """Takes the conversation so far. Yields the answer as it streams, or a short note if the call fails."""
-    client = _client()
-    if not (client.api_key or client.auth_token or client.credentials):
+    if not os.environ.get("OPENAI_API_KEY"):
         st.session_state.askai_failed = True
         yield SETUP
         return
     try:
-        with client.beta.messages.stream(
+        stream = _client().chat.completions.create(
             model=MODEL,
-            max_tokens=16000,
-            system=[{"type": "text", "text": background(), "cache_control": {"type": "ephemeral"}}],
-            messages=messages,
-            output_config={"effort": "low"},          # quick answers for a live demo
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",                       # another model answers if this one declines
-        ) as stream:
-            yield from stream.text_stream
-            final = stream.get_final_message()
-        if final.stop_reason == "refusal":
-            yield "\n\n_I can't answer that one._"
-        elif final.stop_reason == "max_tokens":
-            yield " …"
-    except anthropic.AuthenticationError:
+            messages=[{"role": "system", "content": background()}, *messages],
+            stream=True,
+            reasoning_effort="low",        # quick answers for a live demo
+            max_completion_tokens=4000,
+        )
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+            if chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+            if chunk.choices[0].finish_reason == "length":
+                yield " …"
+    except openai.AuthenticationError:
         st.session_state.askai_failed = True
-        yield SETUP
-    except anthropic.RateLimitError:
+        yield "The OpenAI key was rejected. Check **OPENAI_API_KEY** in `.env`, then restart the dashboard."
+    except openai.RateLimitError:
         st.session_state.askai_failed = True
-        yield "Too many questions at once. Try again in a few seconds."
-    except anthropic.APIStatusError as e:
+        yield "Too many questions at once, or the OpenAI account is out of credit. Try again in a few seconds."
+    except openai.APIStatusError as e:
         st.session_state.askai_failed = True
         yield f"The AI service returned an error ({e.status_code}). Try again."
-    except anthropic.APIConnectionError:
+    except openai.APIConnectionError:
         st.session_state.askai_failed = True
         yield "Couldn't reach the AI service. Check the internet connection."
 
@@ -252,8 +252,8 @@ def render(page: str) -> None:
             if question:
                 _bubble("user", question)
                 ss.askai_log.append(("user", question))
-                ss.askai_api += [{"role": "user", "content": question},
-                                 {"role": "system", "content": state(page)}]
+                ss.askai_api += [{"role": "system", "content": state(page)},
+                                 {"role": "user", "content": question}]
                 with st.chat_message("assistant", avatar=":material/auto_awesome:"):
                     answer = st.write_stream(_reply(ss.askai_api))
                 answer = answer if isinstance(answer, str) else "".join(map(str, answer))
