@@ -124,7 +124,7 @@ table(["Measure", "Estimated Taylor rule", "Our rule"], [
     ["Peak inflation (%)", f1(m("taylor", "peak_infl")), f1(m("sho", "peak_infl"))],
     ["Quarters at zero interest rates", f"{m('taylor', 'quarters_at_zlb'):.0f}", f"{m('sho', 'quarters_at_zlb'):.0f}"],
     ["Peak QE (% of GDP)", f"{m('taylor', 'peak_qe_gdp'):.0f}", f"{m('sho', 'peak_qe_gdp'):.0f}"],
-    ["Debt in 2026 (% of GDP; actual: " + f"{df['debt_gdp'].dropna().iloc[-1]:.0f})",
+    ["Debt held by the public in 2026 (% of GDP; actual: " + f"{df['debt_gdp'].dropna().iloc[-1]:.0f})",
      f"{m('taylor', 'end_debt_gdp'):.0f}", f"{m('sho', 'end_debt_gdp'):.0f}"],
     ["Running total of the dual-mandate miss, 1996–2026 (history: " + f"{tot['history']:.0f})",
      f"{tot['taylor']:.0f}", f"{tot['sho']:.0f}"],
@@ -205,7 +205,7 @@ table(["Parameter", "Value", "Source / reason"], [
     ["Normal balance sheet", f"{base.iloc[0]:.1f}% of GDP before 2019, {base.iloc[-1]:.1f}% after",
      "2003–07 average; 2019 low (ample-reserves framework)"],
     ["Debt repricing", f"{100 * rep['delta']:.1f}% per quarter, pass-through {rep['psi']:.2f}",
-     "Budget interest data (FRED FYOINT)"],
+     "Interest on debt held by the public (FRED FYOINT to FY2014, Treasury from FY2015)"],
 ])
 add("<h3>3.4 Key modelling choices, and why</h3><ul>"
     "<li><b>Estimating on 1960–77.</b> Once the Fed systematically offsets shocks, the data hide how the "
@@ -357,6 +357,9 @@ add("<h2>7. Limitations and likely questions</h2><ul>"
     f"<li><b>QE is large.</b> Both rules use 50–65% of GDP in QE in the 1996 replay, against the Fed's peak of 19%. "
     f"k is uncertain ({kest['k']:.1f}% of GDP per point, roughly 6.5–17.5 within one standard error). Capping QE "
     f"at the Fed's largest holding keeps our rule ahead (robustness table).</li>"
+    "<li><b>Which debt.</b> We use federal debt held by the public (97% of GDP, $31.7 trillion in 2026), the debt "
+    "borrowed in markets at market rates. Total gross debt ($39.5 trillion, 121% of GDP) also counts $7.8 trillion the "
+    "government owes its own trust funds, whose interest is paid from one part of the government to another.</li>"
     "<li><b>Debt is higher</b> under both rules than in history, mainly because rates stay above the near-zero rates "
     "of the 2010s. Interest the Fed pays on reserves created by QE is not modelled.</li>"
     "<li><b>The Taylor rule is mechanical.</b> The real Fed used judgment and did not oscillate the way the estimated "
@@ -373,13 +376,15 @@ table(["Variable", "Source (FRED ID unless noted)"], [
     ["Natural rate of unemployment (CBO)", "NROU"], ["Real and potential GDP", "GDPC1, GDPPOT"],
     ["Nominal GDP", "GDP"], ["Michigan inflation expectations (robustness)", "MICH"],
     ["Fed total assets, reserves, swap lines", "WALCL, WRESBAL, SWPT"], ["10-year Treasury yield", "DGS10"],
-    ["Debt held by the public", "FYGFDPUN"], ["Federal interest outlays", "FYOINT"],
+    ["Debt held by the public", "FYGFDPUN"], ["Interest on debt held by the public",
+     "FYOINT to FY2014 (net interest); Treasury fiscaldata interest expense on public issues from FY2015 (FYOINT "
+     "switches to gross interest in FY2015)"],
     ["Commodity prices (VAR)", "PPIACO"], ["Neutral real rate r*", "NY Fed Holston–Laubach–Williams estimates"],
     ["Real-time data (2008, 2020, 2022)", "ALFRED vintages of PCEPILFE, UNRATE, GDPC1"],
     ["Real-time data, every quarter (robustness)", "ALFRED release histories of PCEPILFE, UNRATE, NROU"],
 ])
 add(f"<p>Data downloaded November 2026. To reproduce, from the repository root run in order: data/load_fred.py, "
-    f"data/load_rstar.py, data/load_realtime.py, data/clean_data.py, models/compare.py, models/balance_sheet.py, models/debt.py, "
+    f"data/load_rstar.py, data/load_realtime.py, data/load_treasury.py, data/clean_data.py, models/compare.py, models/balance_sheet.py, models/debt.py, "
     f"models/backtest.py, models/robustness.py, models/var_model.py, then the report/plot_*.py scripts and "
     f"report/make_handoff.py.</p>")
 

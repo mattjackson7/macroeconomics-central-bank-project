@@ -64,6 +64,29 @@ def to_quarterly(s):
     return q
 
 
+NET_INTEREST_UNTIL_FY = 2014   # FRED FYOINT is net interest through FY2014 and gross interest from FY2015
+
+
+def net_interest(fyoint):
+    """Federal interest on debt held by the public, by fiscal year, in millions of dollars.
+
+    Takes: FRED FYOINT (fiscal-year values dated at the year end). Returns: the same series with every
+    fiscal year after NET_INTEREST_UNTIL_FY replaced by the Treasury's interest expense on public issues
+    (data/raw/TREASURY_interest_expense.csv, complete fiscal years only), so the whole series measures
+    interest on debt held by the public rather than switching to gross interest in FY2015.
+    """
+    t = pd.read_csv("data/raw/TREASURY_interest_expense.csv", parse_dates=["record_date"])
+    t = t[t["expense_catg_desc"] == "INTEREST EXPENSE ON PUBLIC ISSUES"]
+    t = t.assign(fy=t["record_date"].dt.year + (t["record_date"].dt.month >= 10),
+                 amt=pd.to_numeric(t["month_expense_amt"], errors="coerce"))
+    months = t.groupby("fy")["record_date"].nunique()
+    public = t.groupby("fy")["amt"].sum()[months == 12] / 1e6
+    out = fyoint[fyoint.index.year <= NET_INTEREST_UNTIL_FY].copy()
+    later = public[public.index > NET_INTEREST_UNTIL_FY]
+    later.index = pd.to_datetime([f"{y}-09-30" for y in later.index])
+    return pd.concat([out, later]).sort_index()
+
+
 def build(episode=None):
     """Takes: None for the latest data, or an episode name from VINTAGES for real-time data.
 
@@ -74,6 +97,7 @@ def build(episode=None):
     """
     raw = {name: read_raw(sid) for name, sid in RAW.items()}
     raw["rstar_lw"] = read_raw("RSTAR_LW")
+    raw["interest_outlays"] = net_interest(raw["interest_outlays"])
     if episode is not None:
         vdate = pd.Timestamp(VINTAGES[episode])
         raw = {name: s[s.index <= vdate] for name, s in raw.items()}
@@ -106,7 +130,7 @@ def build(episode=None):
     df["real_rate_gap"] = df["real_rate"] - df["rstar"]
     df["real_rate_mich"] = df["fedfunds"] - df["infl_exp"] # Michigan expectations (robustness only)
     df["debt_gdp"] = 100 * df["debt_public"] / df["gdp_nominal"]
-    df["interest_gdp"] = 100 * df["interest_outlays"] / df["gdp_nominal"]  # budget net interest
+    df["interest_gdp"] = 100 * df["interest_outlays"] / df["gdp_nominal"]  # interest on debt held by the public
     df["interest_nipa_gdp"] = 100 * df["net_interest"] / df["gdp_nominal"]  # NIPA, includes non-debt interest
     df["fed_assets_gdp"] = 100 * df["fed_assets"] / df["gdp_nominal"]
     df["zlb"] = df["fedfunds"] < ZLB
