@@ -5,3 +5,4 @@ statsmodels
 plotly
 fredapi
 python-dotenv
+openai>=3.66

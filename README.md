@@ -17,7 +17,7 @@ A model of the U.S. Federal Reserve that sets the policy interest rate and balan
   `Home.py` draws the app bar; each step is one file in `app/views/` (today, why, shocks, history, robust).
   `app/core/outputs.py` is the only place model results enter the dashboard, and it reads the same
   `data/output/` files as the slides, so the numbers match. `app/ui/theme.py` holds the colours, shared with
-  the slides: orange = our rule, green = Taylor rule, grey = history.
+  the slides: blue = our rule, violet = Taylor rule, grey = history; green and red mean good and bad for our rule.
 - `tests/` Checks on the scenario engine: `python tests/test_scenario.py`.
 - `models/` Policy rules and econometric models (Taylor rule, SHO rule, VAR, balance sheet rule, debt module).
 - `data/` Data loading and cleaning (FRED series).
@@ -40,11 +40,13 @@ Walk through the five steps with the **Next** button at the bottom of each one:
    first move, falling behind, overcorrecting, the score. Pick any of four shocks (inflation or
    unemployment, too high or too low).
 3. **Try a shock**: pick a scenario (oil spike, recession, boom, 2008, 2020, 2022, bond scare) or move the
-   five shock sliders either way. Press **Play**. The decision log lists each rule's first eight calls; the
+   five shock sliders either way. Pick a time frame (1, 2, 5 or 10 years) at the top right of the chart. Press **Play**. The decision log lists each rule's first eight calls; the
    head-to-head table says where the difference comes from.
 4. **Track record**: 1996–2026 and the Great Inflation (slides 10–11). Change how much jobs count and what
    to show; the table underneath compares all three on the slide-10 measures.
 5. **Robustness**: the 13 stress tests (slide 14), and costs and limits (slide 15).
+
+**Ask AI** (bottom right, every step) answers questions about the rule and the call on screen, using the current inputs and shocks. It calls ChatGPT (the OpenAI API) and needs `OPENAI_API_KEY` in a `.env` file at the repo root (git ignores it) or as a Codespaces secret; without one it says so.
 
 Every animated chart has **Play** and a timeline you can drag to any quarter. Each step has an **Explain this
 screen** box, closed by default, with talking points and answers to likely questions.

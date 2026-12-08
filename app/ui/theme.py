@@ -1,8 +1,9 @@
 """Colours and the stylesheet: a dark policy console.
 
 The page is near-black with panels separated by hairlines; text is white or grey and numbers are set in
-a monospace face, so the screen reads as an instrument. Colour is kept for meaning only: orange is our
-rule, green the Taylor rule, grey history, the same three colours as the report figures and the slides.
+a monospace face, so the screen reads as an instrument. Colour is kept for meaning only: blue (the brand
+colour) is our rule, violet the Taylor rule, grey history. Green and red mean only good and bad for our rule,
+so no chart line uses them.
 """
 
 # Surfaces
@@ -17,20 +18,35 @@ WHITE = "#f3f5f8"     # headings, big numbers   (17:1)
 TEXT = "#c9d0db"      # body                    (11:1)
 MUTED = "#8e98a9"     # labels, notes           (6.1:1)
 
+# Brand colour: the mark, our rule's line and every accent
+BRAND = "#7fb2ff"
+
 # Chart lines, one colour per rule everywhere
-OURS = "#f47c45"
-TAYLOR = "#2fc28a"
+OURS = BRAND
+TAYLOR = "#c49bff"
 HISTORY = "#a4abb6"
+
+# Good and bad for our rule: wins, costs, and the assistant's coloured numbers
+GOOD = "#4ade80"
+BAD = "#f87171"
 SHADE = "rgba(255, 255, 255, 0.045)"   # crisis periods
 
 SANS = '"Source Sans", "Source Sans 3", "Source Sans Pro", "Segoe UI", sans-serif'
 MONO = '"Source Code Pro", ui-monospace, "SFMono-Regular", Menlo, monospace'
 
-# The mark: a damped wave settling onto a line, our rule's idea in one shape
-LOGO = f"""<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-<rect x=".5" y=".5" width="29" height="29" rx="7" fill="{RAISED}" stroke="{LINE}"/>
-<path d="M4 15 C 7 5, 9.5 5, 11.5 15 S 16 21.5, 18 15 S 21.5 12.5, 23 15 L 26 15" fill="none" stroke="{OURS}"
- stroke-width="2.4" stroke-linecap="round"/></svg>"""
+# The mark: a policy dial. Ticks run cut → hold → raise; the needle sits on today's call
+LOGO = f"""<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+<defs><linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#1d2b45"/><stop offset="1" stop-color="#0e1522"/></linearGradient>
+<linearGradient id="lg-arc" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="{BRAND}" stop-opacity=".25"/><stop offset="1" stop-color="{BRAND}"/></linearGradient></defs>
+<rect x=".5" y=".5" width="33" height="33" rx="9" fill="url(#lg-bg)" stroke="#2c3b57"/>
+<path d="M7.5 22.5 A 9.5 9.5 0 0 1 26.5 22.5" fill="none" stroke="url(#lg-arc)" stroke-width="2.6"
+ stroke-linecap="round"/>
+<g stroke="{WHITE}" stroke-width="1.3" stroke-linecap="round" opacity=".55">
+<path d="M17 9.2 V 10.9"/><path d="M10.4 12.1 L 11.6 13.3"/><path d="M23.6 12.1 L 22.4 13.3"/></g>
+<path d="M17 22.5 L 22.6 15.6" stroke="{WHITE}" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="17" cy="22.5" r="2.4" fill="{WHITE}"/><circle cx="17" cy="22.5" r="1" fill="#0e1522"/></svg>"""
 
 NAV_H = 64   # px
 
@@ -54,7 +70,8 @@ b, strong {{ color: {WHITE}; }}
 .st-key-topbar > div {{ height: {NAV_H}px; }}
 .brand {{ display: flex; align-items: center; gap: .65rem; white-space: nowrap; height: {NAV_H}px; }}
 .brand svg {{ flex: none; display: block; }}
-.brand .name {{ font-weight: 700; font-size: 1.1rem; color: {WHITE}; letter-spacing: -.01em; }}
+.brand .name {{ font-weight: 700; font-size: 1.12rem; color: {WHITE}; letter-spacing: .02em; }}
+.brand .name i {{ font-style: normal; color: {BRAND}; }}
 .brand .sep {{ width: 1px; height: 18px; background: {LINE}; }}
 .brand .tag {{ font-size: .86rem; color: {MUTED}; }}
 .st-key-steps {{ height: {NAV_H}px; gap: .15rem !important; flex-wrap: nowrap !important; }}
@@ -70,10 +87,12 @@ b, strong {{ color: {WHITE}; }}
 .stamp b {{ color: {TEXT}; font-weight: 500; }}
 
 /* ---- Step heading ---- */
-.kicker {{ color: {MUTED}; font-size: .9rem; font-weight: 600; }}
-h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2rem; font-weight: 700; line-height: 1.2;
-            letter-spacing: -.015em; margin: .2rem 0 .35rem; padding: 0; }}
-.takeaway {{ font-size: 1.1rem; color: {TEXT}; margin: 0 0 1.2rem; max-width: 64rem; }}
+.kicker {{ font-family: {MONO}; color: {BRAND}; font-size: .76rem; font-weight: 500; letter-spacing: .12em;
+           text-transform: uppercase; }}
+h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2.25rem; font-weight: 750; line-height: 1.15;
+            letter-spacing: -.02em; margin: .35rem 0 .5rem; padding: 0; }}
+.takeaway {{ font-size: 1.12rem; color: #a9b3c2; margin: 0 0 1.5rem; max-width: 60rem; line-height: 1.55; }}
+.takeaway b {{ color: {WHITE}; font-weight: 700; }}
 
 /* ---- Panels: every bordered block on every step ---- */
 .st-key-decision, .st-key-inputs, .st-key-story, .st-key-chart, [class*="st-key-controls"], .st-key-sum {{
@@ -114,17 +133,25 @@ h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2rem; font-weight: 7
 
 /* ---- Number cards ---- */
 .stats {{ display: flex; gap: .7rem; margin: 0 0 1rem; flex-wrap: wrap; }}
-.stat {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px; padding: .7rem 1rem .75rem;
-         flex: 1 1 0; min-width: 11rem; }}
-.stat .v {{ font-family: {MONO}; font-weight: 500; font-size: 2rem; line-height: 1.15; color: {WHITE};
+.stat {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px; padding: .75rem 1.05rem .8rem;
+         flex: 1 1 0; min-width: 11rem; display: flex; flex-direction: column; gap: .15rem; }}
+.stat .l {{ font-family: {MONO}; color: {MUTED}; font-size: .74rem; font-weight: 500; letter-spacing: .07em;
+            text-transform: uppercase; }}
+.stat .v {{ font-family: {MONO}; font-weight: 500; font-size: 1.75rem; line-height: 1.15; color: {TEXT};
             font-variant-numeric: tabular-nums; letter-spacing: -.02em; }}
-.stat.ours {{ box-shadow: inset 0 2px 0 {OURS}; }}
-.stat.ours .v {{ color: {OURS}; }}
-.stat .l {{ font-weight: 600; color: {WHITE}; font-size: .95rem; margin-top: .1rem; }}
 .stat .s {{ color: {MUTED}; font-size: .85rem; }}
-.stats.compact {{ margin-bottom: .7rem; gap: .6rem; }}
-.stats.compact .stat {{ padding: .5rem .9rem .55rem; }}
-.stats.compact .stat .v {{ font-size: 1.6rem; }}
+.stat.ours {{ background: linear-gradient(180deg, rgba(127, 178, 255, .10), rgba(127, 178, 255, .03));
+              border-color: rgba(127, 178, 255, .42); flex-grow: 1.25; }}
+.stat.ours .l {{ color: {BRAND}; }}
+.stat.ours .v {{ color: {WHITE}; font-size: 2.3rem; font-weight: 600; }}
+.stat.good .v {{ color: {GOOD}; }}
+.stat.bad .v {{ color: {BAD}; }}
+.good {{ color: {GOOD}; }}
+.bad {{ color: {BAD}; }}
+.stats.compact {{ margin-bottom: .8rem; gap: .6rem; }}
+.stats.compact .stat {{ padding: .55rem .95rem .6rem; }}
+.stats.compact .stat .v {{ font-size: 1.5rem; }}
+.stats.compact .stat.ours .v {{ font-size: 1.95rem; }}
 .swatch {{ display: inline-block; width: .95rem; height: 3px; border-radius: 2px; vertical-align: middle;
            margin: -2px .45rem 0 0; }}
 
@@ -163,7 +190,7 @@ table.vs td {{ padding: .5rem .6rem; border-bottom: 1px solid {LINE}; color: {TE
 table.vs .n {{ text-align: right; font-family: {MONO}; font-size: .92rem; white-space: nowrap; }}
 table.vs th.n {{ font-family: {SANS}; font-size: .9rem; }}
 table.vs td.win {{ color: {WHITE}; font-weight: 600; }}
-table.vs td.win::after {{ content: " ✓"; color: {OURS}; }}
+table.vs td.win::after {{ content: " ✓"; color: {GOOD}; }}
 .section {{ font-family: {MONO}; font-size: .78rem; color: {MUTED}; letter-spacing: .06em; text-transform: uppercase;
             margin: 1rem 0 .4rem; }}
 
@@ -197,6 +224,23 @@ table.log .r {{ display: block; font-family: {MONO}; font-size: .85rem; color: {
 [data-testid="stBaseButton-primary"] p {{ color: {BG}; font-weight: 700; }}
 [data-testid="stBaseButton-primary"]:hover {{ background: #ffffff; border-color: #ffffff; color: {BG}; }}
 [data-testid="stSliderThumbValue"] {{ font-family: {MONO}; }}
+
+/* ---- Ask AI: a round button fixed bottom right, its chat opens above it ---- */
+.st-key-askai {{ position: fixed; right: 1.6rem; bottom: 1.4rem; z-index: 999; width: auto !important; }}
+.st-key-askai [data-testid="stPopover"] button {{ background: {BRAND}; border: none; border-radius: 999px;
+    padding: .55rem 1.15rem .55rem 1rem; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }}
+.st-key-askai [data-testid="stPopover"] button p, .st-key-askai [data-testid="stPopover"] button span {{
+    color: {BG} !important; font-weight: 700; }}
+.st-key-askai [data-testid="stPopover"] button:hover {{ filter: brightness(1.08); }}
+[data-testid="stPopoverBody"]:has(.ai-head) {{ width: 430px; max-width: calc(100vw - 2rem); background: {PANEL};
+    border: 1px solid {LINE}; }}
+.ai-head {{ display: flex; flex-direction: column; gap: .1rem; padding-bottom: .5rem; border-bottom: 1px solid {LINE}; }}
+.ai-head b {{ font-size: 1.02rem; }}
+.ai-head span {{ color: {MUTED}; font-size: .84rem; }}
+.ai-empty {{ color: {MUTED}; font-size: .88rem; margin: .3rem 0 .6rem; }}
+.st-key-askai_chat [data-testid="stChatMessage"] {{ padding: .35rem 0; background: none; gap: .6rem; }}
+.st-key-askai_chat [data-testid="stChatMessage"] p, .st-key-askai_chat [data-testid="stChatMessage"] li {{
+    font-size: .93rem; }}
 
 /* ---- Previous / next ---- */
 .st-key-pager {{ margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid {LINE}; }}

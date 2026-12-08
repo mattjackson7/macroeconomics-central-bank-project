@@ -8,6 +8,8 @@ from ui import charts
 from ui import components as ui
 
 SPEC = outputs.sc.SHOCKS
+# How far ahead to show: label -> quarters (the simulation always runs the full 10 years)
+HORIZONS = {"1 yr": 4, "2 yrs": 8, "5 yrs": 20, "10 yrs": outputs.SIM_QUARTERS}
 
 
 def apply(name: str | None) -> None:
@@ -69,25 +71,33 @@ with rail, st.container(key="controls_rail"):
     gradual = st.toggle("Realistic pace (≤ 0.5 pts per meeting)", key="gradual",
                         help="Off: each rule moves straight to its rate every quarter, as in our backtests.")
 
-runs = outputs.simulate(tuple(shocks), "today" if start == "Today's economy" else "calm", bool(gradual))
+full = outputs.simulate(tuple(shocks), "today" if start == "Today's economy" else "calm", bool(gradual))
+horizon = st.session_state.get("sim_horizon") or "10 yrs"
+n = HORIZONS[horizon]
+runs = {k: f.iloc[:n] for k, f in full.items()}
+over = "over 1 year" if n == 4 else f"over {horizon.replace('yrs', 'years')}"
 cal = outputs.calibration()
 ours, taylor = (runs[k]["loss"].iloc[-1] for k in ("ours", "taylor"))
 fmt = lambda v: f"{v:.1f}" if v < 10 else f"{v:.0f}"  # noqa: E731
 if taylor > 1e-9:
     better = 1 - ours / taylor
     verdict = f"{better:.0%} smaller" if better > 0.005 else f"{-better:.0%} larger" if better < -0.005 else "Even"
+    tone = "good" if better > 0.005 else "bad" if better < -0.005 else ""
 else:
-    verdict = "No miss"
+    verdict, tone = "No miss", ""
 
 with main:
     ui.stats([
-        (fmt(ours), f"{ui.swatch('ours')}Our rule", "Total miss over 10 years", "ours"),
-        (fmt(taylor), f"{ui.swatch('taylor')}Taylor rule", "Total miss over 10 years", ""),
-        (verdict, "Miss with our rule", "Lower is better; perfect is 0", "ours"),
+        (fmt(ours), f"{ui.swatch('ours')}Our rule", f"Total miss {over}", "ours"),
+        (fmt(taylor), f"{ui.swatch('taylor')}Taylor rule", f"Total miss {over}", ""),
+        (verdict, "Our miss vs Taylor", "Lower is better; perfect is 0", tone),
     ], compact=True)
     with st.container(key="chart"):
-        view = st.segmented_control("Show", ["The economy", "Markets and debt"], default="The economy",
-                                    key="sim_view", label_visibility="collapsed")
+        with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
+            view = st.segmented_control("Show", ["The economy", "Markets and debt"], default="The economy",
+                                        key="sim_view", label_visibility="collapsed")
+            st.segmented_control("Time frame", list(HORIZONS), default="10 yrs", key="sim_horizon",
+                                 label_visibility="collapsed", help="How far ahead to show and score")
         both = ("ours", "taylor")
         if view == "Markets and debt":
             base = {k: runs[k]["dollar"].iloc[0] for k in both}
@@ -108,10 +118,10 @@ with main:
         today_start = start == "Today's economy"
         labels = [f"{d:%Y} Q{d.quarter}" if today_start else f"Year {q / 4:.2f}".rstrip("0").rstrip(".")
                   for q, d in enumerate(runs["ours"]["date"])]
-        fig = charts.chart(panels, np.arange(outputs.SIM_QUARTERS) / 4, x_title="Years from now", row_height=128,
-                           frame_ms=90, labels=labels)
-        st.plotly_chart(fig, config=charts.PLOT_CONFIG, key=f"sim_{hash((tuple(shocks), start, gradual, view))}")
-    ui.html('<div class="section">Rate decisions, first two years</div>')
+        fig = charts.chart(panels, np.arange(n) / 4, x_title="Years from now", row_height=128,
+                           frame_ms=min(600, 3600 // n), labels=labels)
+        st.plotly_chart(fig, config=charts.PLOT_CONFIG, key=f"sim_{hash((tuple(shocks), start, gradual, view, n))}")
+    ui.html(f'<div class="section">Rate decisions, {"first year" if n == 4 else "first two years"}</div>')
     dates = runs["ours"]["date"].iloc[:8]
     ui.log([f"{d:%Y} Q{d.quarter}" if today_start else ("Now" if q == 0 else f"Q{q}") for q, d in enumerate(dates)],
            outputs.decision_log(runs))
@@ -120,7 +130,8 @@ with main:
 
 ui.explain(
     ["Orange is our rule, green the Taylor rule; both are on the same axes. Dashed lines are the targets.",
-     "Total miss: every quarter, add (inflation − 2%)² + (unemployment − natural rate)². Same score as step 4.",
+     "Total miss: every quarter, add (inflation − 2%)² + (unemployment − natural rate)². Same score as step 4. "
+     "The time frame (top right of the chart) sets how many years are shown and scored.",
      "The head-to-head table shows where the difference comes from. Usually: our rule moves rates further in "
      "the first year, so the economy is back on target years sooner.",
      "Oil and tariffs are the hard case: inflation rises while the economy slows, so the two goals pull apart "

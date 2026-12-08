@@ -39,7 +39,7 @@ with st.container(key="controls"):
 
 if part == "Stress tests":
     ui.stats([
-        (f"{wins}/{len(s)}", "Tests won", f"Scored '{priority}'", "ours"),
+        (f"{wins}/{len(s)}", "Tests won", f"Scored '{priority}'", "good" if wins == len(s) else ""),
         (f"{s['ours'].min():.1f}–{s['ours'].max():.1f}", f"{ui.swatch('ours')}Our rule's loss", "A narrow range", "ours"),
         (f"{s['taylor'].min():.1f}–{s['taylor'].max():.1f}", f"{ui.swatch('taylor')}Taylor rule's loss",
          "Breaks down in some economies", ""),
@@ -68,9 +68,9 @@ if part == "Stress tests":
 else:
     ui.stats([
         (f"{c['qe_ours']:.0f}%", "Peak bond holdings (QE) / GDP", f"Our rule. The Fed's actual peak: {c['qe_history']:.0f}%",
-         "ours"),
+         "bad"),
         (f"{c['debt_ours']:.0f}%", "Public debt / GDP in 2026", f"Our rule. Taylor rule: {c['debt_taylor']:.0f}%. "
-         f"Actual: {c['debt_history']:.0f}%", "ours"),
+         f"Actual: {c['debt_history']:.0f}%", "bad"),
     ], compact=True)
     col, title = ("debt", "Public debt (% of GDP)") if view == "Public debt" else \
                  ("qe", "Bonds bought to push rates below zero (% of GDP)")
