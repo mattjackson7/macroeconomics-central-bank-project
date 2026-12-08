@@ -277,8 +277,8 @@ def simulate(shocks: tuple[tuple[str, float, int, int], ...], start: str = "calm
 def head_to_head(runs: dict[str, pd.DataFrame], u_star: float) -> list[tuple[str, str, str, str]]:
     """Why one rule did better: the same few measures for both.
 
-    Takes simulate() output and the natural rate. Returns [(measure, ours, taylor, winner)] with winner
-    "ours", "taylor" or "" (a tie).
+    Takes simulate() output (whole or cut to a shorter time frame) and the natural rate.
+    Returns [(measure, ours, taylor, winner)] with winner "ours", "taylor" or "" (a tie).
     """
     def first_year_move(f):
         d = f["rate"].iloc[:4] - f["rate"].iloc[0] + f["move"].iloc[0]
@@ -299,8 +299,9 @@ def head_to_head(runs: dict[str, pd.DataFrame], u_star: float) -> list[tuple[str
     ]:
         a, b = fn(o), fn(t)
         if fmt is None:
-            sa = f"{a / 4:.1f} years" if a is not None else "10+ years"
-            sb = f"{b / 4:.1f} years" if b is not None else "10+ years"
+            never = f"{len(o) / 4:g}+ {'year' if len(o) == 4 else 'years'}"   # not back within the frames shown
+            sa = f"{a / 4:.1f} years" if a is not None else never
+            sb = f"{b / 4:.1f} years" if b is not None else never
             a, b = (99 if a is None else a), (99 if b is None else b)
         else:
             sa, sb = fmt.format(a), fmt.format(b)

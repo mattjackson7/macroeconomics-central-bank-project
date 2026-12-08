@@ -40,11 +40,13 @@ Walk through the five steps with the **Next** button at the bottom of each one:
    first move, falling behind, overcorrecting, the score. Pick any of four shocks (inflation or
    unemployment, too high or too low).
 3. **Try a shock**: pick a scenario (oil spike, recession, boom, 2008, 2020, 2022, bond scare) or move the
-   five shock sliders either way. Press **Play**. The decision log lists each rule's first eight calls; the
+   five shock sliders either way. Pick a time frame (1, 2, 5 or 10 years) at the top right of the chart. Press **Play**. The decision log lists each rule's first eight calls; the
    head-to-head table says where the difference comes from.
 4. **Track record**: 1996–2026 and the Great Inflation (slides 10–11). Change how much jobs count and what
    to show; the table underneath compares all three on the slide-10 measures.
 5. **Robustness**: the 13 stress tests (slide 14), and costs and limits (slide 15).
+
+**Ask AI** (bottom right, every step) answers questions about the rule and the call on screen, using the current inputs and shocks. It calls the Claude API and needs an `ANTHROPIC_API_KEY` Codespaces secret (or a `.env` file at the repo root); without one it says so.
 
 Every animated chart has **Play** and a timeline you can drag to any quarter. Each step has an **Explain this
 screen** box, closed by default, with talking points and answers to likely questions.

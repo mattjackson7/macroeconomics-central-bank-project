@@ -5,3 +5,4 @@ statsmodels
 plotly
 fredapi
 python-dotenv
+anthropic>=2.18

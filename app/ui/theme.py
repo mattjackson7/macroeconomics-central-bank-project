@@ -26,11 +26,22 @@ SHADE = "rgba(255, 255, 255, 0.045)"   # crisis periods
 SANS = '"Source Sans", "Source Sans 3", "Source Sans Pro", "Segoe UI", sans-serif'
 MONO = '"Source Code Pro", ui-monospace, "SFMono-Regular", Menlo, monospace'
 
-# The mark: a damped wave settling onto a line, our rule's idea in one shape
-LOGO = f"""<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-<rect x=".5" y=".5" width="29" height="29" rx="7" fill="{RAISED}" stroke="{LINE}"/>
-<path d="M4 15 C 7 5, 9.5 5, 11.5 15 S 16 21.5, 18 15 S 21.5 12.5, 23 15 L 26 15" fill="none" stroke="{OURS}"
- stroke-width="2.4" stroke-linecap="round"/></svg>"""
+# Brand colour: used only by the mark and the assistant, never by a chart line
+BRAND = "#7fb2ff"
+
+# The mark: a policy dial. Ticks run cut → hold → raise; the needle sits on today's call
+LOGO = f"""<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+<defs><linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#1d2b45"/><stop offset="1" stop-color="#0e1522"/></linearGradient>
+<linearGradient id="lg-arc" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="{BRAND}" stop-opacity=".25"/><stop offset="1" stop-color="{BRAND}"/></linearGradient></defs>
+<rect x=".5" y=".5" width="33" height="33" rx="9" fill="url(#lg-bg)" stroke="#2c3b57"/>
+<path d="M7.5 22.5 A 9.5 9.5 0 0 1 26.5 22.5" fill="none" stroke="url(#lg-arc)" stroke-width="2.6"
+ stroke-linecap="round"/>
+<g stroke="{WHITE}" stroke-width="1.3" stroke-linecap="round" opacity=".55">
+<path d="M17 9.2 V 10.9"/><path d="M10.4 12.1 L 11.6 13.3"/><path d="M23.6 12.1 L 22.4 13.3"/></g>
+<path d="M17 22.5 L 22.6 15.6" stroke="{WHITE}" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="17" cy="22.5" r="2.4" fill="{WHITE}"/><circle cx="17" cy="22.5" r="1" fill="#0e1522"/></svg>"""
 
 NAV_H = 64   # px
 
@@ -54,7 +65,8 @@ b, strong {{ color: {WHITE}; }}
 .st-key-topbar > div {{ height: {NAV_H}px; }}
 .brand {{ display: flex; align-items: center; gap: .65rem; white-space: nowrap; height: {NAV_H}px; }}
 .brand svg {{ flex: none; display: block; }}
-.brand .name {{ font-weight: 700; font-size: 1.1rem; color: {WHITE}; letter-spacing: -.01em; }}
+.brand .name {{ font-weight: 700; font-size: 1.12rem; color: {WHITE}; letter-spacing: .02em; }}
+.brand .name i {{ font-style: normal; color: {BRAND}; }}
 .brand .sep {{ width: 1px; height: 18px; background: {LINE}; }}
 .brand .tag {{ font-size: .86rem; color: {MUTED}; }}
 .st-key-steps {{ height: {NAV_H}px; gap: .15rem !important; flex-wrap: nowrap !important; }}
@@ -197,6 +209,23 @@ table.log .r {{ display: block; font-family: {MONO}; font-size: .85rem; color: {
 [data-testid="stBaseButton-primary"] p {{ color: {BG}; font-weight: 700; }}
 [data-testid="stBaseButton-primary"]:hover {{ background: #ffffff; border-color: #ffffff; color: {BG}; }}
 [data-testid="stSliderThumbValue"] {{ font-family: {MONO}; }}
+
+/* ---- Ask AI: a round button fixed bottom right, its chat opens above it ---- */
+.st-key-askai {{ position: fixed; right: 1.6rem; bottom: 1.4rem; z-index: 999; width: auto !important; }}
+.st-key-askai [data-testid="stPopover"] button {{ background: {BRAND}; border: none; border-radius: 999px;
+    padding: .55rem 1.15rem .55rem 1rem; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }}
+.st-key-askai [data-testid="stPopover"] button p, .st-key-askai [data-testid="stPopover"] button span {{
+    color: {BG} !important; font-weight: 700; }}
+.st-key-askai [data-testid="stPopover"] button:hover {{ filter: brightness(1.08); }}
+[data-testid="stPopoverBody"]:has(.ai-head) {{ width: 430px; max-width: calc(100vw - 2rem); background: {PANEL};
+    border: 1px solid {LINE}; }}
+.ai-head {{ display: flex; flex-direction: column; gap: .1rem; padding-bottom: .5rem; border-bottom: 1px solid {LINE}; }}
+.ai-head b {{ font-size: 1.02rem; }}
+.ai-head span {{ color: {MUTED}; font-size: .84rem; }}
+.ai-empty {{ color: {MUTED}; font-size: .88rem; margin: .3rem 0 .6rem; }}
+.st-key-askai_chat [data-testid="stChatMessage"] {{ padding: .35rem 0; background: none; gap: .6rem; }}
+.st-key-askai_chat [data-testid="stChatMessage"] p, .st-key-askai_chat [data-testid="stChatMessage"] li {{
+    font-size: .93rem; }}
 
 /* ---- Previous / next ---- */
 .st-key-pager {{ margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid {LINE}; }}
