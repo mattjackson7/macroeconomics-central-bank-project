@@ -32,8 +32,6 @@ import scenario as sc  # noqa: E402  (models/ is on the path from here on)
 from sho_rule import gains  # noqa: E402
 
 PI_STAR = 2.0
-# How much the score counts unemployment misses relative to inflation misses (omega), as in the backtests
-PRIORITIES = {"Inflation first": 0.25, "Balanced": 1.0, "Jobs first": 4.0}
 
 
 def _csv(name: str, **kw) -> pd.DataFrame:
@@ -255,7 +253,6 @@ SCENARIOS = {
     "2008 crisis": sc.PRESETS["2008-like"],
     "2020 pandemic": sc.PRESETS["2020-like"],
     "2022 inflation": sc.PRESETS["2022-like"],
-    "Bond scare": {"treasury": (1.0, 8)},
 }
 
 

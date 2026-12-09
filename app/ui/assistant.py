@@ -102,7 +102,7 @@ unemployment gap persistence {o['rho']:.2f}.
 - Natural rate of unemployment now {cal['u_star']:.2f}% (CBO).
 
 SCORE ("total miss"): every quarter add (inflation - 2%)^2 + weight x (unemployment - natural rate)^2; lower is \
-better. Weights: Inflation first 0.25, Balanced 1 (default), Jobs first 4.
+better. The dashboard always scores with weight 1 (balanced).
 
 RESULTS
 - Why it wins screen, one shock (inflation 1 point above target), in five moments:
@@ -180,8 +180,7 @@ def state(page: str) -> str:
     """Takes the current step's title. Returns what the dashboard shows right now, for the model."""
     ss = st.session_state
     other = (f"Why it wins screen: shock '{ss.get('story_shock') or 'Inflation too high'}', moment "
-             f"{ss.get('beat', 0) + 1} of 5. Track record screen: period {ss.get('period') or '1996–2026'}, "
-             f"weighting {ss.get('priority') or 'Balanced'}.")
+             f"{ss.get('beat', 0) + 1} of 5. Track record screen: period {ss.get('period') or '1996–2026'}.")
     return (f"<dashboard_state>\nThe user is on the '{page}' step.\n{_today_state()}\n{_shock_state()}\n{other}\n"
             "</dashboard_state>")
 

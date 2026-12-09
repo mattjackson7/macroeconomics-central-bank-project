@@ -39,12 +39,12 @@ Walk through the five steps with the **Next** button at the bottom of each one:
 2. **Why it wins**: one shock, told in five moments. Click **Next** in the story card: the shock hits, the
    first move, falling behind, overcorrecting, the score. Pick any of four shocks (inflation or
    unemployment, too high or too low).
-3. **Try a shock**: pick a scenario (oil spike, recession, boom, 2008, 2020, 2022, bond scare) or move the
+3. **Try a shock**: pick a scenario (oil spike, recession, boom, 2008, 2020, 2022) or move the
    five shock sliders either way. Pick a time frame (1, 2, 5 or 10 years) at the top right of the chart. Press **Play**. The decision log lists each rule's first eight calls; the
    head-to-head table says where the difference comes from.
-4. **Track record**: 1996–2026 and the Great Inflation (slides 10–11). Change how much jobs count and what
+4. **Track record**: 1996–2026 and the Great Inflation (slides 10–11). Change the period and what
    to show; the table underneath compares all three on the slide-10 measures.
-5. **Robustness**: the 13 stress tests (slide 14), and costs and limits (slide 15).
+5. **Robustness**: the six stress tests on slide 14, then costs and limits (slide 15) below them.
 
 **Ask AI** (bottom right, every step) answers questions about the rule and the call on screen, using the current inputs and shocks. It calls ChatGPT (the OpenAI API) and needs `OPENAI_API_KEY` in a `.env` file at the repo root (git ignores it) or as a Codespaces secret; without one it says so.
 

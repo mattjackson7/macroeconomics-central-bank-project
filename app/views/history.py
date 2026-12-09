@@ -8,9 +8,8 @@ from ui import components as ui
 
 METRICS = {"Total miss": "miss", "Inflation": "infl", "Unemployment": "unrate", "Interest rate": "rate"}
 period = st.session_state.get("period") or "1996–2026"
-priority = st.session_state.get("priority") or "Balanced"
 metric = st.session_state.get("metric") or "Total miss"
-r = outputs.replay(period, outputs.PRIORITIES[priority])
+r = outputs.replay(period)
 end = r["miss"].iloc[-1]
 span = period.split(", ")[-1]
 
@@ -26,13 +25,9 @@ else:
 ui.header(4, "Would our rule have beaten the Fed?", takeaway)
 
 with st.container(key="controls"):
-    a, b, c = st.columns([2.3, 2.6, 3.4])
+    a, c = st.columns([2.3, 3.4])
     with a:
         st.segmented_control("Period", list(outputs.PERIODS), default="1996–2026", key="period")
-    with b:
-        st.segmented_control("How much jobs count in the score", list(outputs.PRIORITIES), default="Balanced",
-                             key="priority", help="Weight on unemployment misses relative to inflation misses: "
-                             "0.25, 1 or 4. The slides use Balanced.")
     with c:
         st.segmented_control("Show", list(METRICS), default="Total miss", key="metric")
 
@@ -55,7 +50,7 @@ with st.container(key="chart"):
                       ref=refs.get(col), suffix="" if col == "miss" else "%", decimals=0 if col == "miss" else 1)],
         f.index, row_height=300, tips=col == "miss", frame_ms=45, shades=r["shades"],
         labels=[f"{d:%Y} Q{d.quarter}" for d in f.index])
-    st.plotly_chart(fig, config=charts.PLOT_CONFIG, key=f"replay_{period}_{priority}_{col}")
+    st.plotly_chart(fig, config=charts.PLOT_CONFIG, key=f"replay_{period}_{col}")
 
 ui.html('<div class="section">Where the difference comes from</div>')
 ui.versus(outputs.replay_facts(period), history=True)

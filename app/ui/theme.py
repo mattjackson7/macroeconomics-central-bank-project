@@ -95,7 +95,7 @@ h1.title {{ font-family: {SANS}; color: {WHITE}; font-size: 2.25rem; font-weight
 .takeaway b {{ color: {WHITE}; font-weight: 700; }}
 
 /* ---- Panels: every bordered block on every step ---- */
-.st-key-decision, .st-key-inputs, .st-key-story, .st-key-chart, [class*="st-key-controls"], .st-key-sum {{
+.st-key-decision, .st-key-inputs, .st-key-story, .st-key-chart, .st-key-cost_chart, [class*="st-key-controls"], .st-key-sum {{
     background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px; padding: 1rem 1.2rem .8rem; }}
 .ph {{ font-family: {MONO}; font-size: .78rem; color: {MUTED}; letter-spacing: .06em; text-transform: uppercase;
        display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .55rem; margin-bottom: .8rem;
