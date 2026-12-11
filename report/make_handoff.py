@@ -70,11 +70,10 @@ add = H.append
 def table(header, rows):
     """Takes: header cells, list of row cells. Returns: nothing; appends an HTML table."""
     cell = 'style="border:1px solid #999;padding:4px 8px;vertical-align:top"'
-    out = ['<table style="border-collapse:collapse">', "<tr>"]
-    out += [f"<th {cell}><b>{h}</b></th>" for h in header] + ["</tr>"]
-    for r in rows:
-        out += ["<tr>"] + [f"<td {cell}>{c}</td>" for c in r] + ["</tr>"]
-    add("".join(out + ["</table>"]))
+    out = ['<table style="border-collapse:collapse">',
+           "  <tr>" + "".join(f"<th {cell}><b>{h}</b></th>" for h in header) + "</tr>"]
+    out += ["  <tr>" + "".join(f"<td {cell}>{c}</td>" for c in r) + "</tr>" for r in rows]
+    add("\n".join(out + ["</table>"]))
 
 
 FIGS = []
@@ -401,7 +400,9 @@ add("<h2>9. References</h2><ul>"
     "<li>Yellen, J. (2012). The economic outlook and monetary policy. Speech, April 11 (the \"balanced approach\").</li>"
     "<li>Federal Reserve Reform Act of 1977 (Public Law 95-188).</li></ul>")
 
-html = f"<html><head><meta charset='utf-8'><title>Federal Reserve Project: results hand-off</title></head><body>{''.join(H)}</body></html>"
+body = "\n".join(H).replace("</li><li>", "</li>\n<li>").replace("<ul><li>", "<ul>\n<li>").replace("<ol><li>", "<ol>\n<li>")
+html = ("<!DOCTYPE html>\n<html>\n<head>\n<meta charset='utf-8'>\n"
+        "<title>Federal Reserve Project: results hand-off</title>\n</head>\n<body>\n" + body + "\n</body>\n</html>\n")
 out = sys.argv[1] if len(sys.argv) > 1 else "report/handoff.html"
 open(out, "w", encoding="utf-8").write(html)
 print(f"wrote {out}: {len(html) / 1e6:.1f} MB, {len(FIGS)} figures")
